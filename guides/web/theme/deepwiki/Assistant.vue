@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useData } from 'vitepress';
-import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { deepWikiQuestions } from './questions';
 
 interface Exchange {
@@ -18,6 +18,37 @@ const launcher = ref<HTMLButtonElement>();
 const panel = ref<HTMLElement>();
 const feed = ref<HTMLElement>();
 const field = ref<HTMLTextAreaElement>();
+
+// Высота зависит от текста ответа и числа подсказок. Панель растёт вверх от кнопки.
+let resize: Animation | undefined;
+watch(request, async (pending) => {
+  const element = panel.value;
+  const log = feed.value;
+  if (!isOpen.value || !element || !log) return;
+
+  const motion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  const followReply = !pending && log.scrollHeight - log.clientHeight - log.scrollTop < 2;
+  const from = element.offsetHeight;
+  resize?.cancel();
+  await nextTick();
+
+  // Если пользователь читает историю, сохраняем его позицию в переписке.
+  const last = log.lastElementChild;
+  if (followReply && last instanceof HTMLElement && log.scrollHeight > log.clientHeight) {
+    log.scrollTo({
+      top: Math.max(log.scrollTop, last.offsetTop - 16),
+      behavior: motion ? 'smooth' : 'instant',
+    });
+  }
+
+  const to = element.offsetHeight;
+  if (motion && from && to && from !== to) {
+    resize = element.animate(
+      { height: [`${from}px`, `${to}px`] },
+      { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+    );
+  }
+});
 
 /** Обновляет подсказку вместе со страницей и исключает последний отправленный пример. */
 const suggestions = computed(() => {
@@ -56,10 +87,11 @@ async function toggle() {
     const target = window.matchMedia('(min-width: 768px) and (pointer: fine)').matches
       ? field.value
       : panel.value;
-    target?.focus();
+    target?.focus({ preventScroll: true });
   } else {
+    resize?.cancel();
     stopTrackingViewport();
-    launcher.value?.focus();
+    launcher.value?.focus({ preventScroll: true });
   }
 }
 
@@ -109,6 +141,7 @@ function onEnter(event: KeyboardEvent) {
 }
 
 onBeforeUnmount(() => {
+  resize?.cancel();
   request.value?.abort();
   request.value = undefined;
   stopTrackingViewport();
@@ -143,10 +176,17 @@ onBeforeUnmount(() => {
         <div ref="feed" class="feed" role="log" aria-label="Вопросы и ответы">
           <p v-if="exchanges.length === 0" class="empty">Спросите о возможностях SDK или его коде.</p>
           <div v-for="(exchange, index) in exchanges" :key="index" class="exchange">
-            <p class="question">{{ exchange.question }}</p>
-            <p v-if="exchange.error" class="error">{{ exchange.error }}</p>
-            <div v-else-if="exchange.answer" class="reply" v-html="exchange.answer"></div>
-            <p v-else class="pending">DeepWiki готовит ответ…</p>
+            <Transition name="message" appear>
+              <p class="question">{{ exchange.question }}</p>
+            </Transition>
+            <p v-if="!exchange.answer && !exchange.error" class="pending">
+              <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+              DeepWiki готовит ответ
+            </p>
+            <Transition v-else name="message" appear>
+              <p v-if="exchange.error" class="error">{{ exchange.error }}</p>
+              <div v-else class="reply" v-html="exchange.answer"></div>
+            </Transition>
           </div>
         </div>
 
@@ -189,11 +229,14 @@ onBeforeUnmount(() => {
       class="launcher"
       type="button"
       :aria-expanded="isOpen"
+      :aria-label="isOpen ? 'Свернуть DeepWiki' : 'Спросить DeepWiki'"
       aria-controls="deepwiki-panel"
       @click="toggle"
     >
-      <span class="bubble" aria-hidden="true"></span>
-      Спросить DeepWiki
+      <span class="launcher-icon" aria-hidden="true">
+        <span class="bubble"></span>
+      </span>
+      <span class="launcher-label">Спросить DeepWiki</span>
     </button>
   </div>
 </template>
@@ -212,11 +255,11 @@ onBeforeUnmount(() => {
 }
 
 .launcher {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 20px 1fr;
   min-height: 44px;
   align-items: center;
-  gap: 10px;
-  padding: 0 16px;
+  padding: 0 15px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 999px;
   background: var(--vp-c-bg-elv);
@@ -224,12 +267,53 @@ onBeforeUnmount(() => {
   color: var(--vp-c-text-1);
   font-weight: 600;
   white-space: nowrap;
-  transition: background var(--itd-duration) var(--itd-ease);
 }
 
-.launcher:hover,
-.launcher[aria-expanded='true'] {
-  background: var(--itd-block-hover-bg);
+.launcher:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.launcher-label {
+  overflow: hidden;
+  text-indent: 8px;
+}
+
+.launcher-icon {
+  display: grid;
+  place-items: center;
+}
+
+.launcher-icon > .bubble,
+.launcher-icon::after {
+  grid-area: 1 / 1;
+}
+
+.launcher-icon::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  opacity: 0;
+  transform: rotate(-45deg);
+}
+
+.deepwiki-open .launcher {
+  grid-template-columns: 20px 0fr;
+  padding-inline: 11px;
+  background: var(--vp-c-brand-1);
+  border-color: transparent;
+  color: var(--vp-button-brand-text);
+}
+
+.deepwiki-open .launcher-label,
+.deepwiki-open .launcher-icon .bubble {
+  opacity: 0;
+}
+
+.deepwiki-open .launcher-icon::after {
+  opacity: 1;
+  transform: translateY(-2px) rotate(45deg);
 }
 
 .bubble {
@@ -349,6 +433,7 @@ onBeforeUnmount(() => {
 }
 
 .feed {
+  position: relative;
   min-height: 0;
   padding: 16px;
   overflow-y: auto;
@@ -388,6 +473,25 @@ onBeforeUnmount(() => {
   background: var(--vp-c-brand-soft);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.typing {
+  display: inline-flex;
+  gap: 3px;
+  color: var(--vp-c-brand-1);
+}
+
+.typing i {
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
 }
 
 .reply {
@@ -516,20 +620,85 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-.assistant-panel-enter-active,
-.assistant-panel-leave-active {
-  transition: opacity var(--itd-duration) var(--itd-ease),
-    transform var(--itd-duration) var(--itd-ease);
-}
+@media (prefers-reduced-motion: no-preference) {
+  .assistant {
+    --open-ease: cubic-bezier(.22, 1, .36, 1);
+  }
 
-.assistant-panel-enter-from,
-.assistant-panel-leave-to {
-  opacity: 0;
-  transform: translateY(5px) scale(0.985);
+  .launcher {
+    transition: grid-template-columns 260ms var(--open-ease), padding 260ms var(--open-ease),
+      background-color .18s, border-color .18s, color .18s;
+  }
+
+  .launcher-icon::after,
+  .launcher-icon .bubble,
+  .launcher-label {
+    transition: opacity .15s, transform 260ms var(--open-ease);
+  }
+
+  .deepwiki-open .launcher-icon .bubble {
+    transform: rotate(45deg) scale(.5);
+  }
+
+  .assistant-panel-enter-active {
+    transition: opacity .16s, transform .3s var(--open-ease);
+  }
+
+  .assistant-panel-leave-active {
+    transition: opacity .15s, transform .18s ease-in;
+    pointer-events: none;
+  }
+
+  .assistant-panel-enter-from,
+  .assistant-panel-leave-to {
+    opacity: 0;
+    transform: var(--panel-start, translateY(28px) scale(.9));
+  }
+
+  .assistant-panel-enter-active .suggestions button,
+  .message-enter-active {
+    animation: arrive .22s var(--open-ease) backwards;
+  }
+
+  .assistant-panel-enter-active .suggestions button:nth-child(2) {
+    animation-delay: 35ms;
+  }
+
+  .assistant-panel-enter-active .suggestions button:nth-child(3) {
+    animation-delay: 70ms;
+  }
+
+  @keyframes arrive {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+
+  .typing i {
+    animation: typing 1.2s ease-in-out infinite;
+  }
+
+  .typing i:nth-child(2) { animation-delay: .14s; }
+  .typing i:nth-child(3) { animation-delay: .28s; }
+
+  @keyframes typing {
+    0%, 50%, 100% { opacity: .4; }
+    25% { opacity: 1; transform: translateY(-3px); }
+  }
+
+  .input,
+  .send,
+  .close,
+  .suggestions button {
+    transition: background-color .16s, color .16s, border-color .16s, transform .16s;
+  }
+
+  .send:not(:disabled):active,
+  .suggestions button:active {
+    transform: scale(.97);
+  }
 }
 
 @media (max-width: 767px), (pointer: coarse) and (max-width: 960px) {
-  :global(html:has(.deepwiki-open)) {
+  :global(html:has(.deepwiki-open, .assistant-panel-leave-active)) {
     overflow: hidden;
   }
 
@@ -538,7 +707,8 @@ onBeforeUnmount(() => {
     bottom: max(12px, env(safe-area-inset-bottom));
   }
 
-  .deepwiki-open {
+  .deepwiki-open,
+  .assistant:has(.assistant-panel-leave-active) {
     z-index: 100;
   }
 
@@ -547,7 +717,9 @@ onBeforeUnmount(() => {
   }
 
   .panel {
+    --panel-start: translateY(36px);
     position: fixed;
+    z-index: 1;
     inset: var(--deepwiki-viewport-top, 0px) 0 auto;
     width: auto;
     height: var(--deepwiki-viewport-height, 100dvh);
@@ -576,11 +748,6 @@ onBeforeUnmount(() => {
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
 
-  .assistant-panel-enter-from,
-  .assistant-panel-leave-to {
-    transform: translateY(16px);
-  }
-
   @container (max-height: 400px) {
     .suggestions {
       flex-wrap: nowrap;
@@ -597,14 +764,6 @@ onBeforeUnmount(() => {
 
   .input textarea {
     font-size: 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .launcher,
-  .assistant-panel-enter-active,
-  .assistant-panel-leave-active {
-    transition: none;
   }
 }
 </style>

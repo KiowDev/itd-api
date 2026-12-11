@@ -1,0 +1,412 @@
+.Layout .VPHome {
+  margin-bottom: 0;
+}
+
+.handbook {
+  padding-bottom: 72px;
+}
+
+.cover {
+  min-height: calc(100svh - var(--vp-nav-height));
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+}
+
+.handbook .cover .scroll-link {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+}
+
+.cover .scroll-link.hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.cover .scroll-link span {
+  color: var(--vp-c-brand-1);
+  font-size: 21px;
+}
+
+.handbook .cover .scroll-link:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4%;
+  align-items: center;
+  padding: 32px 0;
+}
+
+.handbook .intro h1 {
+  font-size: clamp(76px, 8vw, 112px);
+  font-weight: 740;
+  letter-spacing: -.035em;
+  line-height: 1;
+  margin-left: -.05em;
+  width: fit-content;
+  padding: 0 .04em .14em 0;
+  margin-bottom: -.14em;
+  background: linear-gradient(118deg, #2563eb 10%, #3b82f6 52%, #60a5fa);
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .intro h1 {
+  background-image: linear-gradient(118deg, #579aff, #98cbff);
+}
+
+@media (forced-colors: active) {
+  .handbook .intro h1 {
+    color: CanvasText;
+  }
+}
+
+.handbook .intro .subtitle {
+  margin: 26px 0 32px;
+  color: var(--vp-c-text-1);
+  font-size: clamp(20px, 2.1vw, 28px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.03em;
+}
+
+.install {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.VPHome .handbook a {
+  text-decoration: none;
+  color: var(--vp-c-text-1);
+}
+
+.handbook .install a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: #2563eb;
+  border-radius: 8px;
+  padding: 0 18px;
+  height: 48px;
+  font-size: 15px;
+  font-weight: 600;
+  color: white;
+}
+
+.handbook .install a:hover {
+  background: #1d4ed8;
+}
+
+.install a span {
+  font-size: 20px;
+}
+
+.handbook .install .language-sh {
+  margin: 0;
+}
+
+.handbook .install .language-sh pre {
+  padding: 0;
+}
+
+.handbook .install pre code {
+  padding: 0 56px 0 16px;
+  line-height: 46px;
+  font-size: 14px;
+}
+
+.install pre code::before {
+  content: '$ ';
+  color: var(--vp-c-brand-1);
+}
+
+.install .lang {
+  display: none;
+}
+
+.handbook .install .language-sh > button.copy {
+  top: 3px;
+  right: 3px;
+  opacity: 1;
+  background-color: transparent;
+  border: none;
+}
+
+.platforms {
+  margin-top: 16px;
+  color: var(--vp-c-text-3);
+  font-size: 13px;
+}
+
+.getting-started,
+.extensions {
+  padding-top: 38px;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.getting-started {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 7%;
+  margin-bottom: 52px;
+}
+
+.VPHome .handbook h2 {
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+  font-size: 26px;
+  letter-spacing: -.035em;
+}
+
+.handbook .blocks div[class*='language-'] {
+  margin-bottom: 0;
+}
+
+.topics a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  padding-block: 12px;
+  min-height: 50px;
+}
+
+.handbook :is(.topics, .extensions) svg {
+  width: 20px;
+  flex: none;
+  stroke: var(--vp-c-brand-1);
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.topics a::after {
+  content: '→';
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--vp-c-text-3);
+}
+
+.handbook .topics a:hover,
+.handbook .topics a:hover::after {
+  color: var(--vp-c-brand-1);
+}
+
+.extensions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.extensions > div {
+  padding: 16px 16px 16px 0;
+  align-self: center;
+}
+
+.VPHome .extensions h2 {
+  margin-bottom: 10px;
+}
+
+.extensions p,
+.extensions span {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--vp-c-text-2);
+  font-weight: 400;
+}
+
+.handbook .extensions p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.extensions > a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 10px;
+  padding: 22px;
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-alt);
+  transition: background-color .18s, border-color .18s;
+}
+
+.extensions > a::before {
+  content: '→';
+  grid-area: 1 / 2;
+  font-size: 18px;
+  color: var(--vp-c-text-3);
+}
+
+.extensions > a:hover,
+.extensions > a:focus-visible {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.handbook .extensions > a code {
+  margin-top: 6px;
+  color: var(--vp-c-text-1);
+  padding: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.extensions :is(code, span) {
+  grid-column: 1 / -1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.handbook) {
+    scroll-behavior: smooth;
+  }
+
+  .handbook .cover .scroll-link {
+    transition: opacity .2s, visibility .2s;
+  }
+
+  @supports (animation-timeline: view()) {
+    .getting-started > section,
+    .extensions > * {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 65%;
+    }
+
+    @keyframes reveal {
+      from { opacity: .2; transform: translateY(28px); }
+      to { opacity: 1; transform: none; }
+    }
+  }
+}
+
+@media (min-width: 960px) {
+  .getting-started {
+    scroll-margin-top: var(--vp-nav-height);
+  }
+}
+
+@media (max-width: 1040px) {
+  .intro {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 0;
+  }
+
+  .extensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .getting-started {
+    column-gap: 4%;
+  }
+}
+
+@media (max-width: 889px) {
+  .getting-started {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .extensions {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .intro {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 0;
+    text-align: center;
+  }
+
+  .handbook .intro h1 {
+    margin-inline: auto;
+  }
+
+  .handbook .intro .subtitle {
+    margin: 18px auto 24px;
+  }
+
+  .install {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 540px) {
+  .handbook .intro h1 {
+    font-size: 17vw;
+  }
+
+  .install > * {
+    width: 100%;
+  }
+
+  .platforms {
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .handbook .vp-code-group .tabs {
+    padding: 0 4px;
+  }
+
+  .handbook .vp-code-group pre code {
+    padding-inline: 14px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .handbook .tabs label {
+    padding: 0 9px;
+  }
+
+  .extensions {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 540px) and (max-height: 710px) {
+  .intro {
+    gap: 8px;
+    padding: 6px 0;
+  }
+
+  .handbook .intro .subtitle {
+    margin: 10px 0 12px;
+  }
+
+  .platforms {
+    margin-top: 8px;
+    line-height: 1.4;
+  }
+
+  .handbook .cover .scroll-link {
+    margin: 0;
+    padding-block: 4px;
+  }
+}
+
+@media (max-width: 540px) and (max-height: 600px) {
+  .handbook .cover .scroll-link {
+    display: none;
+  }
+}

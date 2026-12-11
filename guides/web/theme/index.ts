@@ -4,6 +4,7 @@ import type { Theme } from 'vitepress';
 import { h } from 'vue';
 import DeepWikiAssistant from './deepwiki/Assistant.vue';
 import './custom.css';
+import './home.css';
 
 export default {
   extends: DefaultTheme,

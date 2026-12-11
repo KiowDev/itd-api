@@ -206,6 +206,8 @@ export default defineConfig({
     }
   },
   cleanUrls: true,
+  // Общая карта страниц и меню TypeDoc занимают около 160 КБ на каждую HTML-страницу.
+  metaChunk: true,
   lastUpdated: true,
   appearance: true,
   vite: {
@@ -272,7 +274,6 @@ export default defineConfig({
     },
     siteTitle: 'itd-api',
     nav: [
-      { text: 'Быстрый старт', link: '/quickstart/' },
       {
         // Ссылка, а не выпадающий список: заголовок группы в теме не кликается, и попытка
         // открыть обзор руководств упиралась в меню. Сами руководства перечислены на
@@ -280,14 +281,17 @@ export default defineConfig({
         text: 'Руководства',
         link: '/guides/',
         activeMatch:
-          '^/(guides|authentication|configuration|events|multi-accounts|text-markup|integrations|plugins|features)/',
+          '^/(guides|quickstart|authentication|configuration|events|multi-accounts|text-markup|integrations|plugins|features)/',
       },
       { text: 'Справочник', link: '/reference/' },
       { text: 'Пакеты', link: '/packages/' },
       { text: 'API', link: '/api/' },
       {
         text: `v${packageJson.version}`,
-        link: 'https://www.npmjs.com/package/itd-api',
+        items: [
+          { text: 'Пакет на npm', link: `https://www.npmjs.com/package/itd-api/v/${packageJson.version}` },
+          { text: 'Все теги на GitHub', link: 'https://github.com/KiowDev/itd-api/tags' },
+        ],
       },
     ],
     sidebar: {
@@ -416,8 +420,8 @@ export default defineConfig({
     langMenuLabel: 'Выбрать язык',
     externalLinkIcon: true,
     footer: {
-      message: 'Документация itd-api',
-      copyright: 'MIT License',
+      message: 'itd-api · Независимый клиент для итд.com',
+      copyright: '<a href="https://github.com/KiowDev/itd-api/blob/main/LICENSE">MIT License</a>',
     },
   },
 });

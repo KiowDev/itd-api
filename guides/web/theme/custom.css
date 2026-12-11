@@ -1,146 +1,84 @@
 :root {
-  --itd-bg-primary: #f5f5f5;
-  --itd-bg-secondary: #ebebeb;
-  --itd-block-bg: #ffffff;
-  --itd-block-bg-secondary: #f0f0f0;
-  --itd-block-hover-bg: #f5f5f5;
-  --itd-text-primary: #1a1a1a;
-  --itd-text-secondary: #7a7a7a;
-  --itd-accent-primary: #3b82f6;
-  --itd-accent-secondary: #60a5fa;
-  --itd-accent-hover: #2563eb;
-  --itd-link-color: #5b8ec9;
-  --itd-border-color: rgba(0, 0, 0, 0.1);
-  --itd-border-subtle: rgba(0, 0, 0, 0.05);
-  --itd-glass-bg: rgba(255, 255, 255, 0.8);
-  --itd-shadow-elevated: 0 4px 16px rgb(0 0 0 / 8%);
-  --itd-shadow-resting: 0 1px 2px rgb(0 0 0 / 4%), 0 10px 26px rgb(0 0 0 / 5%);
-  --itd-bg-hover: rgba(0, 0, 0, 0.05);
-
-  /* Одна кривая и одна длительность на всю анимацию интерфейса: разнобой был заметен. */
-  --itd-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --itd-duration: 260ms;
-
-  --vp-c-bg: var(--itd-bg-primary);
-  --vp-c-bg-alt: var(--itd-bg-secondary);
-  --vp-c-bg-elv: var(--itd-block-bg);
-  --vp-c-bg-soft: var(--itd-block-bg);
-  --vp-c-divider: var(--itd-border-color);
-  --vp-c-gutter: var(--itd-border-subtle);
-  --vp-c-text-1: var(--itd-text-primary);
-  --vp-c-text-2: var(--itd-text-secondary);
-  --vp-c-text-3: color-mix(in srgb, var(--itd-text-secondary) 72%, transparent);
-  --vp-c-brand-1: var(--itd-accent-primary);
-  --vp-c-brand-2: var(--itd-accent-hover);
-  --vp-c-brand-3: var(--itd-accent-secondary);
-  --vp-c-brand-soft: rgba(59, 130, 246, 0.12);
-  --vp-code-block-bg: var(--itd-block-bg-secondary);
-  --vp-code-tab-bg: var(--itd-block-bg-secondary);
-  --vp-code-line-highlight-color: rgba(59, 130, 246, 0.08);
-  --vp-code-copy-code-bg: var(--itd-block-bg);
-  --vp-button-brand-bg: var(--itd-accent-primary);
-  --vp-button-brand-hover-bg: var(--itd-accent-hover);
-  --vp-button-brand-active-bg: var(--itd-accent-hover);
-  --vp-button-brand-text: #ffffff;
-  --vp-font-family-base:
-    Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
-    'Helvetica Neue', sans-serif;
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(118deg, #2563eb 10%, #3b82f6 52%, #60a5fa);
-  --vp-home-hero-image-background-image: radial-gradient(
-    circle,
-    rgba(59, 130, 246, 0.28),
-    rgba(96, 165, 250, 0.08) 46%,
-    transparent 72%
-  );
-  --vp-home-hero-image-filter: blur(34px);
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-soft: #f4f7fc;
+  --vp-c-bg-alt: #f8faff;
+  --vp-c-text-1: #111827;
+  --vp-c-text-2: #45536a;
+  --vp-c-text-3: #606e83;
+  --vp-c-brand-1: #2563eb;
+  --vp-c-brand-2: #1d4ed8;
+  --vp-c-brand-3: #3b82f6;
+  --vp-c-brand-soft: #e6efff;
+  --vp-c-divider: #dce3ee;
+  --vp-c-gutter: var(--vp-c-divider);
+  --vp-button-brand-text: white;
+  --vp-nav-logo-height: 36px;
+  --vp-code-color: var(--vp-c-text-1);
+  --vp-code-block-bg: var(--vp-c-bg-soft);
+  --vp-code-tab-bg: var(--vp-c-bg-soft);
+  --vp-code-tab-divider: var(--vp-c-divider);
+  --vp-code-line-highlight-color: var(--vp-c-brand-soft);
+  --itd-shadow-resting: 0 2px 6px #14255812;
+  --itd-shadow-elevated: 0 12px 40px #14255821;
+  --itd-block-hover-bg: var(--vp-c-bg-soft);
+  --itd-bg-primary: var(--vp-c-bg);
+  --itd-bg-hover: var(--vp-c-default-soft);
+  --itd-duration: 160ms;
+  --itd-ease: ease-out;
 }
 
 .dark {
-  --itd-bg-primary: #000000;
-  --itd-bg-secondary: #222222;
-  --itd-block-bg: #1c1c1c;
-  --itd-block-bg-secondary: #2a2a2c;
-  --itd-block-hover-bg: #2c2c2f;
-  --itd-text-primary: #f5f5f5;
-  --itd-text-secondary: rgba(255, 255, 255, 0.5);
-  --itd-accent-primary: #0080ff;
-  --itd-accent-secondary: #3b82f6;
-  --itd-accent-hover: #93c5fd;
-  --itd-link-color: #6a9fd4;
-  --itd-border-color: rgba(255, 255, 255, 0.15);
-  --itd-border-subtle: rgba(255, 255, 255, 0.05);
-  --itd-glass-bg: rgba(35, 35, 35, 0.8);
-  --itd-shadow-elevated: 0 4px 16px rgb(0 0 0 / 20%);
-  --itd-shadow-resting: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 26px rgb(0 0 0 / 22%);
-  --itd-bg-hover: rgba(255, 255, 255, 0.08);
-
-  --vp-c-bg: var(--itd-bg-primary);
-  --vp-c-bg-alt: var(--itd-bg-secondary);
-  --vp-c-bg-elv: var(--itd-block-bg);
-  --vp-c-bg-soft: var(--itd-block-bg);
-  --vp-c-divider: var(--itd-border-color);
-  --vp-c-gutter: var(--itd-border-subtle);
-  --vp-c-text-1: var(--itd-text-primary);
-  --vp-c-text-2: var(--itd-text-secondary);
-  --vp-c-brand-1: var(--itd-accent-primary);
-  --vp-c-brand-2: var(--itd-accent-hover);
-  --vp-c-brand-3: var(--itd-accent-secondary);
-  --vp-c-brand-soft: rgba(0, 128, 255, 0.16);
-  --vp-code-block-bg: #101010;
-  --vp-code-tab-bg: #101010;
-  --vp-code-line-highlight-color: rgba(255, 255, 255, 0.08);
-  --vp-code-copy-code-bg: var(--itd-block-bg-secondary);
-  --vp-home-hero-name-background: linear-gradient(118deg, #0080ff 10%, #3b82f6 52%, #93c5fd);
+  --vp-c-bg: #0e121b;
+  --vp-c-bg-soft: #181f2d;
+  --vp-c-bg-alt: #121824;
+  --vp-c-bg-elv: #1b2436;
+  --vp-c-text-1: #eef4ff;
+  --vp-c-text-2: #bcc9de;
+  --vp-c-text-3: #94a6c1;
+  --vp-c-brand-1: #80b6ff;
+  --vp-c-brand-2: #acd3ff;
+  --vp-c-brand-3: #3b82f6;
+  --vp-c-brand-soft: #192e50;
+  --vp-c-divider: #2d384c;
+  --vp-button-brand-text: #0e121b;
 }
 
-body {
-  background: var(--itd-bg-primary);
-  text-rendering: optimizeLegibility;
-}
-
-/*
- * Стекло шапки во всю ширину.
- *
- * На страницах с боковым меню тема делает саму панель прозрачной и красит только
- * `.content-body`, который не доходит до правого края экрана: под оставшейся полосой
- * просвечивал уезжающий контент — та самая «размытая» зона справа. Красим панель целиком,
- * а внутренние блоки обнуляем. Селектор с `.Layout` нужен, чтобы перебить scoped-правила
- * темы: у них специфичность выше обычного класса.
- */
 .Layout .VPNavBar {
-  backdrop-filter: blur(16px);
+  background: var(--vp-c-bg);
+  box-shadow: inset 0 -1px var(--vp-c-divider);
 }
 
-/* `.screen-open` не трогаем: под открытым мобильным меню фон должен быть плотным. */
-.Layout .VPNavBar:not(.screen-open),
-.Layout .VPNavBar:not(.has-sidebar):not(.home.top) {
-  background-color: var(--itd-glass-bg);
+.VPNavBarTitle .logo {
+  filter: hue-rotate(55deg);
 }
 
-/*
- * Формы селекторов повторяют тему: у неё `.VPNavBar:not(.home.top) .content-body[data-v-…]`,
- * и более коротким правилом это не перебить.
- */
-.Layout .VPNavBar.has-sidebar:not(.home.top) .content-body,
-.Layout .VPNavBar:not(.home.top) .content-body,
-.Layout .VPNavBar.has-sidebar .title {
-  background-color: transparent;
+.VPNavBarTitle .title {
+  font-size: 19px;
+  letter-spacing: -.045em;
+  font-weight: 750;
 }
 
-/* Раз фон непрерывный, то и линия под шапкой идёт во всю ширину, а не от края меню. */
-.Layout .VPNavBar.has-sidebar .divider {
-  padding-left: 0;
+.Layout .VPNavBar .DocSearch-Button {
+  border-radius: 7px;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-2);
 }
 
-/* На коротком участке перед мобильным меню поиск оставляет место ссылкам навигации. */
-@media (min-width: 768px) and (max-width: 899px) {
+@media (max-width: 767px) {
+  .Layout .VPNavBar .DocSearch-Button {
+    height: 40px;
+    width: 40px;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
   .Layout .VPNavBar .VPNavBarSearch {
     padding-left: 8px;
   }
 
   .Layout .VPNavBar .DocSearch-Button {
-    width: 44px;
+    width: 40px;
     justify-content: center;
     padding: 0;
   }
@@ -150,352 +88,31 @@ body {
   }
 
   .Layout .VPNavBarMenuLink {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
 }
 
-/*
- * Кнопки: блик пробегает по поверхности при наведении.
- * `overflow: hidden` держит его внутри скруглённой формы.
- */
-.VPButton {
-  position: relative;
-  overflow: hidden;
-  border-radius: 9999px;
+.Layout .VPSidebar {
+  border-right: 1px solid var(--vp-c-divider);
 }
 
-.VPButton.brand::after {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -60%;
-  width: 38%;
-  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 42%), transparent);
-  transform: skewX(-18deg);
-  content: '';
-  pointer-events: none;
+.VPSidebarItem.is-link > .item > .link {
+  padding: 2px 10px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
 }
 
-.VPButton.brand:hover::after {
-  animation: itd-shine 700ms var(--itd-ease);
+.VPSidebarItem.is-link > .item > .link:hover {
+  background: var(--vp-c-default-soft);
 }
 
-@keyframes itd-shine {
-  from {
-    left: -60%;
-  }
-
-  to {
-    left: 120%;
-  }
-}
-
-.VPButton.alt {
-  border-color: var(--itd-border-color);
-  background: var(--itd-block-bg);
-}
-
-.VPButton.alt:hover {
-  border-color: var(--itd-border-color);
-  background: var(--itd-block-hover-bg);
-}
-
-.DocSearch-Button {
-  border: 1px solid var(--itd-border-color);
-  border-radius: 9999px;
-  background: var(--itd-block-bg);
-}
-
-.VPHome {
-  position: relative;
-  overflow: hidden;
-}
-
-.VPHome::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(circle at 12% 4%, var(--vp-c-brand-soft), transparent 28%),
-    radial-gradient(circle at 88% 16%, color-mix(in srgb, var(--itd-accent-secondary) 10%, transparent), transparent 24%);
-  content: '';
-}
-
-.VPHomeHero .name {
-  letter-spacing: -0.045em;
-}
-
-.VPHomeHero .text {
-  max-width: 700px;
-  letter-spacing: -0.035em;
-}
-
-.VPHomeHero .tagline {
-  max-width: 650px;
-  line-height: 1.65;
-}
-
-.VPHomeHero .image-src {
-  width: min(320px, 74vw);
-  height: min(320px, 74vw);
-}
-
-/*
- * Карточки возможностей.
- *
- * Селектор длиннее `.VPFeature` намеренно: у темы правило со scoped-атрибутом, и короткий
- * селектор проигрывал ему по специфичности. Из-за этого рамка оставалась белой (карточка
- * сливалась с фоном), а `transition` темы знал только про цвета — подъём и тень появлялись
- * мгновенно, отдельным рывком от плавной рамки.
- */
-.VPHome .VPFeatures .VPFeature {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--itd-border-color);
-  border-radius: 28px;
-  background: var(--itd-block-bg);
-  background-clip: padding-box;
-  box-shadow: var(--itd-shadow-resting);
-  transition:
-    transform var(--itd-duration) var(--itd-ease),
-    border-color var(--itd-duration) var(--itd-ease),
-    background-color var(--itd-duration) var(--itd-ease),
-    box-shadow var(--itd-duration) var(--itd-ease);
-}
-
-.VPHome .VPFeatures .VPFeature::before {
-  position: absolute;
-  top: 0;
-  right: 24px;
-  left: 24px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--itd-accent-primary), transparent);
-  opacity: 0.4;
-  content: '';
-  transition: opacity var(--itd-duration) var(--itd-ease);
-}
-
-.VPHome .VPFeatures .VPFeature .icon {
-  display: inline-grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid color-mix(in srgb, var(--itd-accent-primary) 22%, transparent);
-  border-radius: 13px;
+.VPSidebarItem.is-active > .item > .link {
   background: var(--vp-c-brand-soft);
-  color: var(--itd-accent-primary);
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-  font-weight: 750;
-  letter-spacing: -0.03em;
-  transition: background-color var(--itd-duration) var(--itd-ease);
+  box-shadow: inset 2px 0 var(--vp-c-brand-1);
 }
 
-.VPHome .VPFeatures .VPFeature.link:hover {
-  border-color: color-mix(in srgb, var(--itd-accent-primary) 38%, var(--itd-border-color));
-  background: var(--itd-block-hover-bg);
-  box-shadow: var(--itd-shadow-elevated);
-  transform: translateY(-4px);
-}
-
-.VPHome .VPFeatures .VPFeature.link:hover::before {
-  opacity: 1;
-}
-
-.VPHome .VPFeatures .VPFeature.link:focus-visible {
-  outline: 3px solid var(--vp-c-brand-soft);
-  outline-offset: 3px;
-}
-
-.VPHome .VPFeatures .VPFeature.link .link-text {
-  color: var(--itd-accent-primary);
-  transition: transform var(--itd-duration) var(--itd-ease);
-}
-
-.VPHome .VPFeatures .VPFeature.link:hover .link-text {
-  transform: translateX(3px);
-}
-
-/*
- * Тема отбивает главную от футера собственным `margin-bottom: 96–128px`, а снизу уже есть
- * отступ этого блока — вместе получалась пустая полоса почти в треть экрана.
- */
-.Layout .VPHome {
-  margin-bottom: 0;
-}
-
-.docs-home {
-  margin: 24px auto 0;
-  padding: 0 24px 56px;
-  max-width: 1152px;
-}
-
-.docs-home h2 {
-  margin: 0;
-  border: 0;
-  padding: 0;
-  font-size: clamp(26px, 4vw, 38px);
-  letter-spacing: -0.035em;
-}
-
-.docs-home-lead {
-  margin: 12px 0 28px;
-  max-width: 720px;
-  color: var(--vp-c-text-2);
-  font-size: 17px;
-  line-height: 1.7;
-}
-
-.quick-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: 28px;
-  margin: 0 0 72px;
-  border: 1px solid var(--itd-border-color);
-  border-radius: 36px;
-  background:
-    radial-gradient(circle at 0 0, var(--vp-c-brand-soft), transparent 40%),
-    var(--itd-block-bg);
-  padding: clamp(24px, 5vw, 44px);
-  box-shadow: var(--itd-shadow-elevated);
-}
-
-.quick-copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.quick-copy p {
-  color: var(--vp-c-text-2);
-  line-height: 1.7;
-}
-
-.quick-code {
-  align-self: center;
-  overflow: hidden;
-  width: 100%;
-  border: 1px solid var(--itd-border-color);
-  border-radius: 18px;
-  background: var(--vp-code-block-bg);
-  box-shadow: var(--itd-shadow-elevated);
-}
-
-.quick-code-bar {
-  display: flex;
-  gap: 7px;
-  border-bottom: 1px solid var(--itd-border-color);
-  padding: 13px 16px;
-}
-
-.quick-code-bar span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--vp-c-text-3);
-}
-
-.quick-code pre {
-  overflow: auto;
-  margin: 0;
-  padding: 22px;
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.quick-code .kw {
-  color: #c678dd;
-}
-
-.quick-code .str {
-  color: #77b86c;
-}
-
-.quick-code .fn {
-  color: #5aa6e8;
-}
-
-.package-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 24px;
-}
-
-/*
- * Карточка — ссылка внутри `.vp-doc`, а у темы там своё правило для `a` с переходом только
- * по цвету. Без `.docs-home` впереди оно перебивало этот блок, и рамка с тенью появлялись
- * рывком.
- */
-.docs-home .package-card {
-  display: block;
-  border: 1px solid var(--itd-border-color);
-  border-radius: 18px;
-  background: var(--itd-block-bg);
-  /* Фон обрезается по внутреннему краю рамки: иначе он просвечивает сквозь неё на скруглениях. */
-  background-clip: padding-box;
-  padding: 16px 18px;
-  color: inherit;
-  /* Подчёркивание из `.vp-doc a` карточке ни к чему: она и так читается как ссылка. */
-  text-decoration: none;
-  box-shadow: var(--itd-shadow-resting);
-  /* Без подъёма: карточки лежат плотной сеткой, и движение здесь только мешает. */
-  transition:
-    border-color var(--itd-duration) var(--itd-ease),
-    background-color var(--itd-duration) var(--itd-ease),
-    box-shadow var(--itd-duration) var(--itd-ease);
-}
-
-.docs-home .package-card:hover {
-  border-color: color-mix(in srgb, var(--itd-accent-primary) 38%, var(--itd-border-color));
-  background: var(--itd-block-hover-bg);
-  box-shadow: var(--itd-shadow-elevated);
-}
-
-.docs-home .package-card code {
-  color: var(--itd-accent-primary);
-  font-size: 14px;
-  font-weight: 650;
-  transition: color var(--itd-duration) var(--itd-ease);
-}
-
-.docs-home .package-card:hover code {
-  color: var(--itd-accent-hover);
-}
-
-.docs-home .package-card p {
-  margin: 6px 0 0;
-  color: var(--vp-c-text-2);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.section-kicker {
-  margin-bottom: 8px;
-  color: var(--itd-accent-primary);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.VPDoc .vp-doc {
-  min-width: 0;
-  border: 1px solid var(--itd-border-color);
-  border-radius: 28px;
-  background: var(--itd-block-bg);
-  padding: clamp(24px, 4vw, 40px);
-  box-shadow: var(--itd-shadow-elevated);
-}
-
-/*
- * Воздух под контентом.
- *
- * Тема резервирует внизу 96–128px под футер, но на страницах с боковым меню он скрыт,
- * и там оставалась пустая полоса почти в экран высотой.
- */
 .Layout .VPDoc {
-  padding-bottom: 40px;
+  padding-bottom: 80px;
 }
 
 .Layout .VPDocFooter {
@@ -503,166 +120,177 @@ body {
 }
 
 @media (min-width: 960px) {
-  .Layout .VPDoc {
+  .Layout .VPDoc > .container > .content {
     padding-bottom: 0;
   }
+}
 
-  .Layout .VPDoc .content {
-    padding-bottom: 40px;
+/* Оставляем место под кнопку DeepWiki внизу оглавления. */
+@media (min-width: 1280px) {
+  .Layout .VPDoc .aside-container {
+    height: calc(100dvh - 80px);
+  }
+
+  .Layout .VPDoc .aside-content {
+    min-height: 0;
   }
 }
 
-.vp-doc a {
-  color: var(--itd-link-color);
-}
-
-.vp-doc a:hover {
-  color: var(--itd-accent-primary);
-}
-
-.VPDoc .content,
-.VPDoc .content-container,
-.VPDoc .main {
+.VPDoc :is(.content, .content-container, .main) {
   min-width: 0;
 }
 
-.vp-doc a {
+.VPDoc .vp-doc h1 {
+  font-size: clamp(30px, 3vw, 40px);
+  letter-spacing: -.04em;
+  line-height: 1.18;
+}
+
+.VPDoc .vp-doc h2 {
+  margin-top: 40px;
+  letter-spacing: -.03em;
+}
+
+.vp-doc :is(h1, h2, h3, h4, a, :not(pre) > code) {
   overflow-wrap: anywhere;
 }
 
 .vp-doc :not(pre) > code {
-  overflow-wrap: anywhere;
   white-space: break-spaces;
 }
 
-.VPSidebarItem.is-link > .item > .link {
-  border-radius: 10px;
-  padding: 2px 10px;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease;
+.vp-doc a {
+  text-underline-offset: .2em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 }
 
-.VPSidebarItem.is-link > .item > .link:hover {
-  background: var(--itd-bg-hover);
-}
-
-.VPSidebarItem.is-active > .item > .link {
-  background: var(--itd-bg-hover);
-}
-
-/*
- * Таблицы.
- *
- * Прокрутку держит обёртка из `markdown.config`, а сама таблица остаётся `display: table`
- * и занимает всю ширину колонки: раньше она была блоком и сжималась по самому длинному
- * слову. Скругления нет намеренно — оно срезало углы рамок ячеек.
- */
 .vp-doc .table-scroll {
   margin: 20px 0;
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
 }
 
 .vp-doc .table-scroll > table {
   display: table;
   margin: 0;
   width: 100%;
-  table-layout: auto;
 }
 
-.vp-doc div[class*='language-'] {
-  border: 1px solid var(--itd-border-color);
-  border-radius: 12px;
+.vp-doc .table-scroll :is(th, td) {
+  border-width: 0 0 1px;
+  border-color: var(--vp-c-divider);
+  vertical-align: top;
+  line-height: 1.6;
 }
 
-/* Три колонки живут только на широком экране; дальше сетка складывается по шагам. */
-@media (max-width: 1000px) {
-  .package-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.vp-doc .table-scroll tr:nth-child(even) {
+  background: transparent;
 }
 
-@media (max-width: 760px) {
-  .quick-panel,
-  .package-grid {
+.vp-doc .table-scroll tbody tr:hover {
+  background: var(--vp-c-bg-alt);
+}
+
+/* Оставляем заголовки таблицы доступными для экранных дикторов. */
+.endpoints .table-scroll thead {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.endpoints .table-scroll {
+  container-type: inline-size;
+}
+
+.endpoints .table-scroll tbody tr {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) 210px;
+  gap: 5px 16px;
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.endpoints .table-scroll tbody td {
+  border: none;
+  padding: 0;
+  overflow-wrap: normal;
+}
+
+.endpoints .table-scroll td:nth-child(-n+2) code {
+  white-space: nowrap;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+}
+
+.endpoints .table-scroll td:first-child code {
+  font-weight: 600;
+}
+
+.endpoints .table-scroll td:nth-child(2) {
+  grid-area: 2 / 1;
+}
+
+.endpoints .table-scroll td:nth-child(2) code {
+  color: var(--vp-c-brand-1);
+}
+
+.endpoints .table-scroll td:nth-child(4) {
+  grid-area: 3 / 1 / auto / -1;
+}
+
+.endpoints .table-scroll td:is(:nth-child(3), :last-child) {
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  text-align: right;
+}
+
+.endpoints .table-scroll td:nth-child(3)::before {
+  content: 'Авторизация · ';
+}
+
+.endpoints .table-scroll td:last-child::before {
+  content: 'Проверено · ';
+}
+
+@container (max-width: 640px) {
+  .endpoints .table-scroll tbody tr {
     grid-template-columns: 1fr;
+    padding-inline: 0;
   }
 
-  .docs-home {
-    padding-right: 18px;
-    padding-left: 18px;
+  .endpoints .table-scroll td:is(:nth-child(3), :last-child) {
+    text-align: left;
   }
 
-  .quick-panel {
-    border-radius: 24px;
-  }
-
-  .VPDoc .vp-doc {
-    border-radius: 20px;
-    padding: 20px;
-  }
-
-  .vp-doc div[class*='language-'],
-  .vp-block {
-    margin-right: 0;
-    margin-left: 0;
+  .endpoints .table-scroll td:nth-child(3) {
+    grid-row: 4;
   }
 }
 
-/*
- * Появление при скролле.
- *
- * Scroll-driven animations вместо наблюдателей на JS: браузеры без поддержки просто
- * показывают блок сразу, отсюда `@supports`. Анимируется `translate`, а не `transform`, —
- * иначе финальный кадр перебивал бы подъём карточки при наведении.
- */
-@keyframes itd-rise-in {
-  from {
-    opacity: 0;
-    translate: 0 18px;
-  }
-
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
+.vp-doc div[class*='language-'],
+.vp-code-group .tabs {
+  margin-inline: 0;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /*
-     * Карточек пакетов здесь нет намеренно: они лежат в самом низу страницы, прокрутка
-     * заканчивается раньше, чем завершается фаза входа, и вместо появления получается
-     * рывок на последних пикселях скролла.
-     */
-    .VPHome .VPFeatures .VPFeature,
-    .docs-home .quick-panel,
-    .docs-home section > h2 {
-      animation: itd-rise-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
-  }
+.vp-code-group .tabs {
+  border-radius: 8px 8px 0 0;
+  border-bottom: 0;
+  box-shadow: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .VPHome .VPFeatures .VPFeature,
-  .VPHome .VPFeatures .VPFeature .icon,
-  .VPHome .VPFeatures .VPFeature.link .link-text,
-  .docs-home .package-card,
-  .docs-home .package-card code {
-    transition: none;
-  }
+.vp-code-group input:focus-visible + label {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -4px;
+}
 
-  .VPHome .VPFeatures .VPFeature.link:hover {
-    transform: none;
-  }
-
-  .VPButton.brand:hover::after {
-    animation: none;
-  }
+.vp-doc div[class*='language-'] > button.copy:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--vp-c-brand-1);
 }

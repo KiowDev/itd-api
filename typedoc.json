@@ -9,7 +9,8 @@
 
   "plugin": [
     "typedoc-plugin-markdown",
-    "typedoc-vitepress-theme"
+    "typedoc-vitepress-theme",
+    "./scripts/typedoc-vitepress.mjs"
   ],
   "docsRoot": "guides/web",
   "sidebar": {
