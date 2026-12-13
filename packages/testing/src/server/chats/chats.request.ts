@@ -7,7 +7,7 @@ import {
 } from 'itd-api';
 import type { FileService } from '../files/files.service.js';
 import { MockDomainError } from '../shared/domain.errors.js';
-import { attachmentIds, isRecord, stringField } from '../shared/request.utils.js';
+import { attachmentIds, idList, isRecord, stringField } from '../shared/request.utils.js';
 import type { MessageContent, NewMessage } from './chats.types.js';
 import { requireContent } from './chats.utils.js';
 
@@ -72,12 +72,8 @@ export function messageInput(body: Body, files: FileService): NewMessage {
 
 /** Непустой список идентификаторов в порядке запроса. */
 export function requiredIds(body: Body, key: string): string[] {
-  const ids = body[key];
-  if (
-    !Array.isArray(ids) ||
-    !ids.length ||
-    !ids.every((id) => typeof id === 'string' && id.trim())
-  ) {
+  const ids = idList(body, key);
+  if (!ids.length) {
     throw MockDomainError.validation(`${key}: ожидается непустой список ID`);
   }
   return ids;

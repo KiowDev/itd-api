@@ -1,10 +1,25 @@
-import type { MyProfile, Notification, UserSummary } from 'itd-api';
+import type {
+  MyProfile,
+  Notification,
+  NotificationSettings,
+  Pin,
+  PrivacySettings,
+  UserSummary,
+} from 'itd-api';
 import type { NumberedPagination } from '../shared/pagination.types.js';
 
 /** Пользователь в хранилище mock-server. Производные счётчики профиля здесь не хранятся. @internal */
-export interface UserRecord {
+export interface UserRecord extends Pick<PrivacySettings, 'messageAccess' | 'showLastSeen'> {
   profile: MyProfile;
   following: Set<string>;
+  /** Заявки на подписку, ожидающие одобрения владельца. */
+  followRequests: Set<string>;
+  blocked: Set<string>;
+  /** ID отправителя и дата добавления исключения. */
+  messageAllowlist: Map<string, string>;
+  notificationSettings: NotificationSettings;
+  pins: Map<string, Pin>;
+  pinnedPostId: string | null;
   deactivated: boolean;
 }
 

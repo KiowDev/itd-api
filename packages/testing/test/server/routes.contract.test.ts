@@ -38,13 +38,29 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
   [HttpMethod.Get, '/api/users/bob/following'],
   [HttpMethod.Get, '/api/users/stats/top-clans'],
   [HttpMethod.Post, '/api/users/bob/follow'],
+  [HttpMethod.Post, '/api/users/follow-status', { userIds: [BOB, CAROL] }],
   [HttpMethod.Delete, '/api/users/bob/follow'],
+  [HttpMethod.Post, '/api/users/bob/block'],
+  [HttpMethod.Get, '/api/users/me/blocked'],
+  [HttpMethod.Delete, '/api/users/bob/block'],
+  [HttpMethod.Get, '/api/users/me/privacy'],
+  [HttpMethod.Put, '/api/users/me/privacy', { showLastSeen: false }],
+  [HttpMethod.Post, `/api/users/${BOB}/message-allowlist`],
+  [HttpMethod.Get, '/api/users/me/message-allowlist'],
+  [HttpMethod.Delete, `/api/users/${BOB}/message-allowlist`],
+  [HttpMethod.Get, '/api/users/me/pins'],
+  [HttpMethod.Put, '/api/users/me/pin', { slug: 'test' }],
+  [HttpMethod.Delete, '/api/users/me/pin'],
   [HttpMethod.Get, '/api/posts'],
   [HttpMethod.Get, '/api/posts?tab=following'],
   [HttpMethod.Get, '/api/posts/user/bob'],
   [HttpMethod.Get, '/api/posts/user/bob/liked'],
   [HttpMethod.Post, '/api/posts', { content: 'Пост' }],
   [HttpMethod.Get, '/api/posts/post-1'],
+  [HttpMethod.Post, '/api/posts/own-post/pin'],
+  [HttpMethod.Delete, '/api/posts/own-post/pin'],
+  [HttpMethod.Post, '/api/posts/post-1/poll/vote', { optionIds: ['poll-post-1-option-1'] }],
+  [HttpMethod.Post, '/api/posts/stats', { ids: ['post-1', 'own-post'] }],
   [HttpMethod.Put, '/api/posts/own-post', { content: 'Изменён' }],
   [HttpMethod.Post, '/api/posts/post-1/like'],
   [HttpMethod.Delete, '/api/posts/post-1/like'],
@@ -66,6 +82,8 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
   [HttpMethod.Get, '/api/search?q=bob'],
   [HttpMethod.Get, '/api/notifications/'],
   [HttpMethod.Get, '/api/notifications/count'],
+  [HttpMethod.Get, '/api/notifications/settings'],
+  [HttpMethod.Put, '/api/notifications/settings', { sound: false }],
   [HttpMethod.Post, '/api/notifications/notification-1/read'],
   [HttpMethod.Post, '/api/notifications/read-batch', { ids: ['notification-1'] }],
   [HttpMethod.Post, '/api/notifications/read-all'],
@@ -129,10 +147,7 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
 
 /** Существующие в API ресурсы, которые mock-server намеренно не моделирует. */
 const UNSUPPORTED: ReadonlyArray<readonly [string, string]> = [
-  [HttpMethod.Post, '/api/posts/post-1/pin'],
-  [HttpMethod.Post, '/api/users/bob/block'],
-  [HttpMethod.Get, '/api/users/me/privacy'],
-  [HttpMethod.Get, '/api/notifications/settings'],
+  [HttpMethod.Post, `${CHAT}/heard`],
   [HttpMethod.Get, `${CHAT}/media`],
 ];
 
@@ -140,7 +155,18 @@ function makeContractServer() {
   const server = createMockServer({
     seed: {
       users: [
-        { id: ALICE, username: 'alice' },
+        {
+          id: ALICE,
+          username: 'alice',
+          pins: [
+            {
+              slug: 'test',
+              name: 'Значок',
+              description: 'Тест',
+              url: 'https://mock.itd.test/pins/test',
+            },
+          ],
+        },
         { id: BOB, username: 'bob' },
         { id: CAROL, username: 'carol' },
       ],
@@ -177,7 +203,11 @@ function makeContractServer() {
         },
       ],
       posts: [
-        { id: 'post-1', authorId: BOB },
+        {
+          id: 'post-1',
+          authorId: BOB,
+          poll: { question: 'Да?', options: [{ text: 'Да' }, { text: 'Нет' }] },
+        },
         { id: 'own-post', authorId: ALICE },
       ],
       comments: [

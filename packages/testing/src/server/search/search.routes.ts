@@ -11,8 +11,8 @@ export function registerSearchRoutes({
   route(
     HttpMethod.Get,
     '/api/search',
-    requireAuth((request) => {
-      const results = services.search.search(request.query.get('q') ?? '');
+    requireAuth((request, viewer) => {
+      const results = services.search.search(request.query.get('q') ?? '', viewer);
       return apiResponse(presenters.search.results(results));
     }),
   );

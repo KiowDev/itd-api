@@ -10,10 +10,12 @@ import type {
   UserSummary,
 } from 'itd-api';
 import { publicProfileFixture } from '../../fixtures/models.fixtures.js';
+import type { ChatDelivery } from '../chats/chats.delivery.js';
 import type { PostService } from '../posts/posts.service.js';
 import type { NumberedSlice } from '../shared/pagination.types.js';
 import { numberedPagination } from '../shared/pagination.utils.js';
 import { UsernameIssue, UserRole } from './users.constants.js';
+import { blocked, canMessage, canReadProfile } from './users.privacy.js';
 import type { UserService } from './users.service.js';
 import type { UserPage, UserRecord, UserReference } from './users.types.js';
 import { clanOf } from './users.utils.js';
@@ -22,10 +24,12 @@ import { clanOf } from './users.utils.js';
 export class UserPresenter {
   readonly #users: UserService;
   readonly #posts: PostService;
+  readonly #presence: ChatDelivery;
 
-  constructor(users: UserService, posts: PostService) {
+  constructor(users: UserService, posts: PostService, presence: ChatDelivery) {
     this.#users = users;
     this.#posts = posts;
+    this.#presence = presence;
   }
 
   reference(user: UserRecord): UserReference {
@@ -39,7 +43,8 @@ export class UserPresenter {
 
   /** Автор поста или комментария: краткая запись с признаком верификации. */
   author(user: UserRecord): Author {
-    return { ...this.reference(user), verified: user.profile.verified };
+    const { pin, verified } = user.profile;
+    return { ...this.reference(user), verified, ...(pin && { pin }) };
   }
 
   /** Адресат ответа на комментарий. */
@@ -60,13 +65,32 @@ export class UserPresenter {
     };
   }
 
-  followResult(target: UserRecord): FollowResult {
-    return { following: true, followersCount: this.#users.followersCount(target) };
+  /** Заявка не считается действующей подпиской. */
+  followResult(viewer: UserRecord, target: UserRecord): FollowResult {
+    const following = this.#users.isFollowing(viewer, target);
+    return {
+      following,
+      followersCount: this.#users.followersCount(target),
+      ...(!following && { status: 'requested' }),
+    };
   }
 
   userPage(slice: NumberedSlice<UserRecord>, viewer: UserRecord): UserPage {
     return {
       users: slice.items.map((user) => this.userSummary(viewer, user)),
+      pagination: numberedPagination(slice),
+    };
+  }
+
+  /** Дата добавления относится к исключению, остальные поля берутся из текущего профиля. */
+  allowlistPage(slice: NumberedSlice<UserRecord>, owner: UserRecord) {
+    return {
+      users: slice.items.map((sender) => ({
+        ...this.reference(sender),
+        verified: sender.profile.verified,
+        hasNuksta: sender.profile.subscription.isActive,
+        addedAt: owner.messageAllowlist.get(sender.profile.id),
+      })),
       pagination: numberedPagination(slice),
     };
   }
@@ -96,9 +120,17 @@ export class UserPresenter {
   }
 
   publicProfile(viewer: UserRecord, user: UserRecord): PublicProfile {
+    const { subscription, isPhoneVerified, isPrivate, ...profile } = user.profile;
+    const hidden = blocked(viewer, user);
+    const online = this.#presence.online(profile.id, viewer);
     return publicProfileFixture({
-      ...user.profile,
+      ...profile,
       ...this.#counters(user),
+      hasNuksta: subscription.isActive,
+      pinnedPostId: canReadProfile(user, viewer) ? user.pinnedPostId : null,
+      canMessage: canMessage(viewer, user),
+      online,
+      ...((online || hidden || !user.showLastSeen) && { lastSeen: null }),
       isFollowing: this.#users.isFollowing(viewer, user),
       isFollowedBy: this.#users.isFollowing(user, viewer),
     });
@@ -106,7 +138,11 @@ export class UserPresenter {
 
   /** Запись списка подписчиков или подписок относительно текущего пользователя. */
   userSummary(viewer: UserRecord, user: UserRecord): UserSummary {
-    return { ...this.author(user), isFollowing: this.#users.isFollowing(viewer, user) };
+    return {
+      ...this.reference(user),
+      verified: user.profile.verified,
+      isFollowing: this.#users.isFollowing(viewer, user),
+    };
   }
 
   /** Пользователь в результатах поиска. */

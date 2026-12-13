@@ -407,7 +407,7 @@ describe('createMockServer: стена и поля поста', () => {
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
 
-  it('отклоняет опрос при создании поста', async () => {
+  it('отклоняет сырой запрос без обязательного поля multipleChoice', async () => {
     const server = makeWallServer();
     const bob = new ItdClient(server.clientOptions({ as: 'bob' }));
 

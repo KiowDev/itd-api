@@ -23,7 +23,10 @@ export function registerCommentRoutes({
     HttpMethod.Get,
     '/api/posts/:postId/comments',
     requireAuth((request, viewer) => {
-      const all = comments.topLevel(posts.requireActive(request.params.postId ?? ''));
+      const all = comments.topLevel(
+        posts.requireActive(request.params.postId ?? '', viewer),
+        viewer,
+      );
       const page = cursorPage(all, cursorQuery(request));
       return apiResponse(presenters.comments.page(page, viewer, all.length));
     }),
@@ -33,7 +36,7 @@ export function registerCommentRoutes({
     HttpMethod.Post,
     '/api/posts/:postId/comments',
     requireAuth((request, user) => {
-      const post = posts.requireActive(request.params.postId ?? '');
+      const post = posts.requireActive(request.params.postId ?? '', user);
       const body = objectBody(request);
       const comment = comments.create(
         post,
@@ -49,8 +52,8 @@ export function registerCommentRoutes({
     HttpMethod.Get,
     '/api/comments/:commentId/replies',
     requireAuth((request, viewer) => {
-      const parent = comments.requireActive(request.params.commentId ?? '');
-      const page = numberedPage(comments.replies(parent), numberedQuery(request));
+      const parent = comments.requireActive(request.params.commentId ?? '', viewer);
+      const page = numberedPage(comments.replies(parent, viewer), numberedQuery(request));
       return apiResponse(presenters.comments.replyPage(page, viewer));
     }),
   );
@@ -59,7 +62,7 @@ export function registerCommentRoutes({
     HttpMethod.Post,
     '/api/comments/:commentId/replies',
     requireAuth((request, user) => {
-      const parent = comments.requireActive(request.params.commentId ?? '');
+      const parent = comments.requireActive(request.params.commentId ?? '', user);
       const body = objectBody(request);
       const reply = comments.reply(
         parent,
@@ -102,7 +105,7 @@ export function registerCommentRoutes({
 
   const reaction = (liked: boolean): MockHandler =>
     requireAuth((request, user) => {
-      const comment = comments.requireActive(request.params.commentId ?? '');
+      const comment = comments.requireActive(request.params.commentId ?? '', user);
       if (liked) comments.like(user, comment);
       else comments.unlike(user, comment);
       return apiResponse(presenters.comments.likeResult(comment, liked));

@@ -48,7 +48,7 @@ export class MockServerRuntime {
     const chats = new ChatService(store, users, new ChatDelivery(store, this.auth));
     const files = new FileService(store);
     const shop = new ShopService(store);
-    const userPresenter = new UserPresenter(users, posts);
+    const userPresenter = new UserPresenter(users, posts, chats.events);
     const notificationPresenter = new NotificationPresenter(users, userPresenter);
 
     this.store = store;

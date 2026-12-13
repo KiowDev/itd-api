@@ -1,6 +1,12 @@
-import type { ChatFileLink, ForwardChatMessagesInput, SetChatReactionsInput } from 'itd-api';
+import type {
+  ChatActionType,
+  ChatFileLink,
+  ForwardChatMessagesInput,
+  SetChatReactionsInput,
+} from 'itd-api';
 import { MockDomainError } from '../shared/domain.errors.js';
 import type { MockStore } from '../store/mock.store.js';
+import { blocked, canMessage } from '../users/users.privacy.js';
 import type { UserService } from '../users/users.service.js';
 import type { ChatDelivery } from './chats.delivery.js';
 import type { ChatMutation } from './chats.events.js';
@@ -73,7 +79,7 @@ export class ChatService {
   /** Повторное открытие возвращает тот же диалог без восстановления удалённой истории. */
   open(userId: string, targetId: string) {
     if (userId === targetId) throw MockDomainError.validation('Укажите собеседника');
-    this.#requireActive(targetId);
+    this.#requireMessaging(userId, targetId);
     const view = this.#store.chats.forUser(userId)?.get(targetId);
     if (view) {
       if (view.self.deleted) {
@@ -89,9 +95,20 @@ export class ChatService {
     return { view: created, created: true };
   }
 
-  /** Деактивированному пользователю нельзя открыть диалог или отправить сообщение. */
-  #requireActive(userId: string): void {
-    if (!this.#users.isActive(userId)) throw MockDomainError.notFound('Пользователь не найден');
+  /** Проверяет актуальные права при открытии и при отправке в уже существующий диалог. */
+  #requireMessaging(senderId: string, recipientId: string): void {
+    const sender = this.#users.get(senderId);
+    const recipient = this.#users.get(recipientId);
+    if (!sender || !recipient || recipient.deactivated)
+      throw MockDomainError.notFound('Пользователь не найден');
+    if (!canMessage(sender, recipient))
+      throw MockDomainError.forbidden('Нельзя написать этому пользователю');
+  }
+
+  /** Для действий собеседника действуют те же ограничения, что и для отправки сообщений. */
+  sendAction(view: ChatView, action: ChatActionType, progress?: number): void {
+    this.#requireMessaging(view.self.userId, view.other.userId);
+    this.events.action(view, action, progress);
   }
 
   /** Перебирает доступные участнику диалоги без удалённых у него. */
@@ -157,14 +174,17 @@ export class ChatService {
   markRead(view: ChatView, id: string): void {
     const previous = view.self.readMessageId;
     if (!advanceReadPosition(view, id)) return;
-    if (previous === id) this.events.publish(view, { type: 'chat_settings' });
+    const self = this.#users.get(view.self.userId);
+    const other = this.#users.get(view.other.userId);
+    if (previous === id || !self || !other || blocked(self, other))
+      this.events.publish(view, { type: 'chat_settings' });
     else this.#changed(view, { type: 'messages_read', userId: view.self.userId, messageId: id });
   }
 
   /** Повтор с тем же клиентским ID от одного отправителя возвращает прежнее сообщение. */
   send(view: ChatView, input: NewMessage, forwardedFrom: ForwardSource | null = null) {
     const { chat, self, other } = view;
-    this.#requireActive(other.userId);
+    this.#requireMessaging(self.userId, other.userId);
     if (input.clientMessageId) {
       const message = chat.clientMessages.get(clientKey(self.userId, input.clientMessageId));
       if (message) return { message, replayed: true };
@@ -185,6 +205,7 @@ export class ChatService {
 
   /** Разрешает правку автору видимого сообщения. Пустой список снимает разметку или вложения. */
   edit(view: ChatView, id: string, content: MessageContent): ChatMessageRecord {
+    this.#requireMessaging(view.self.userId, view.other.userId);
     const message = requireMessage(view, id);
     if (message.senderId !== view.self.userId) {
       throw MockDomainError.forbidden('Нельзя изменить чужое сообщение');
@@ -271,6 +292,7 @@ export class ChatService {
 
   /** Заменяет выбор участника при совпадении версии реакций. */
   setReactions(view: ChatView, id: string, input: SetChatReactionsInput): ChatMessageRecord {
+    this.#requireMessaging(view.self.userId, view.other.userId);
     const message = requireMessage(view, id);
     if (replaceReactions(message, view.self.userId, input)) {
       this.#changed(view, { type: 'message_reactions', message });

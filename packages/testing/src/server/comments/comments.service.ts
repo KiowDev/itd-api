@@ -4,6 +4,7 @@ import type { PostService } from '../posts/posts.service.js';
 import type { PostRecord } from '../posts/posts.types.js';
 import { MockDomainError } from '../shared/domain.errors.js';
 import type { MockStore } from '../store/mock.store.js';
+import { blocked } from '../users/users.privacy.js';
 import type { UserService } from '../users/users.service.js';
 import type { UserRecord } from '../users/users.types.js';
 import type { CommentRecord } from './comments.types.js';
@@ -32,29 +33,47 @@ export class CommentService {
   }
 
   /** Активные комментарии первого уровня, сначала старые. */
-  topLevel(post: PostRecord): CommentRecord[] {
+  topLevel(post: PostRecord, viewer?: UserRecord): CommentRecord[] {
     return this.#active(
+      viewer,
       (comment) => comment.postId === post.id && comment.parentCommentId === null,
     );
   }
 
   /** Активные ответы на комментарий, сначала старые. */
-  replies(parent: CommentRecord): CommentRecord[] {
-    return this.#active((comment) => comment.parentCommentId === parent.id);
+  replies(parent: CommentRecord, viewer?: UserRecord): CommentRecord[] {
+    return this.#active(viewer, (comment) => comment.parentCommentId === parent.id);
   }
 
   activeCountFor(post: PostRecord): number {
     return this.#count((comment) => comment.postId === post.id);
   }
 
-  activeReplyCount(parent: CommentRecord): number {
-    return this.#count((comment) => comment.parentCommentId === parent.id);
+  /** За один проход считает видимые комментарии к записям или ответы в ветках страницы. */
+  countsFor(
+    ids: ReadonlySet<string>,
+    viewer: UserRecord,
+    group: 'postId' | 'parentCommentId',
+  ): Map<string, number> {
+    const counts = new Map<string, number>();
+    if (!ids.size) return counts;
+    for (const comment of this.#store.comments.values()) {
+      const id = comment[group];
+      if (!id || !ids.has(id) || !this.#visible(comment, viewer)) continue;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  activeReplyCount(parent: CommentRecord, viewer?: UserRecord): number {
+    return this.#count((comment) => comment.parentCommentId === parent.id, viewer);
   }
 
   /** Видимый комментарий: он и его пост не удалены, их авторы не деактивированы. */
-  requireActive(commentId: string): CommentRecord {
+  requireActive(commentId: string, viewer?: UserRecord): CommentRecord {
     const comment = this.#store.comments.get(commentId);
-    if (!comment || !this.#visible(comment)) throw MockDomainError.notFound('Comment not found');
+    if (!comment || !this.#visible(comment, viewer))
+      throw MockDomainError.notFound('Comment not found');
     return comment;
   }
 
@@ -91,6 +110,7 @@ export class CommentService {
       parentEntityId: post.id,
       preview: comment.content,
     });
+    this.#posts.notifyMentions(comment);
     return comment;
   }
 
@@ -105,7 +125,9 @@ export class CommentService {
     replyToUserId: string = parent.authorId,
     attachments: Attachment[] = [],
   ): CommentRecord {
-    if (!this.#users.isActive(replyToUserId)) throw MockDomainError.notFound('User not found');
+    const target = this.#users.get(replyToUserId);
+    if (!target || target.deactivated || blocked(author, target))
+      throw MockDomainError.notFound('User not found');
     const reply = this.#insert({
       postId: parent.postId,
       authorId: author.profile.id,
@@ -122,6 +144,7 @@ export class CommentService {
       parentEntityId: parent.postId,
       preview: reply.content,
     });
+    this.#posts.notifyMentions(reply);
     return reply;
   }
 
@@ -171,25 +194,31 @@ export class CommentService {
     return comment;
   }
 
-  #active(predicate: (comment: CommentRecord) => boolean): CommentRecord[] {
+  #active(
+    viewer: UserRecord | undefined,
+    predicate: (comment: CommentRecord) => boolean,
+  ): CommentRecord[] {
     return [...this.#store.comments.values()]
-      .filter((comment) => this.#visible(comment) && predicate(comment))
+      .filter((comment) => predicate(comment) && this.#visible(comment, viewer))
       .sort(oldestFirst);
   }
 
-  #count(predicate: (comment: CommentRecord) => boolean): number {
+  #count(predicate: (comment: CommentRecord) => boolean, viewer?: UserRecord): number {
     let count = 0;
     for (const comment of this.#store.comments.values()) {
-      if (this.#visible(comment) && predicate(comment)) count += 1;
+      if (predicate(comment) && this.#visible(comment, viewer)) count += 1;
     }
     return count;
   }
 
-  #visible(comment: CommentRecord): boolean {
+  #visible(comment: CommentRecord, viewer?: UserRecord): boolean {
+    const author = this.#users.get(comment.authorId);
     return (
       !comment.deleted &&
-      this.#users.isActive(comment.authorId) &&
-      this.#posts.isActive(comment.postId)
+      !!author &&
+      !author.deactivated &&
+      (!viewer || !blocked(author, viewer)) &&
+      this.#posts.isActive(comment.postId, viewer)
     );
   }
 }

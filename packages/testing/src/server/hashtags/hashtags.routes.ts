@@ -11,13 +11,17 @@ export function registerHashtagRoutes({
   services,
   presenters,
   route,
+  auth,
   requireAuth,
 }: MockRouteContext): void {
   const { hashtags } = services;
 
   route(HttpMethod.Get, '/api/hashtags/trending', (request) =>
     apiResponse({
-      hashtags: hashtags.trending(positiveInt(request.query.get('limit'), TRENDING_LIMIT)),
+      hashtags: hashtags.trending(
+        positiveInt(request.query.get('limit'), TRENDING_LIMIT),
+        auth.authenticate(request),
+      ),
     }),
   );
 
@@ -26,8 +30,9 @@ export function registerHashtagRoutes({
     '/api/hashtags/:tag/posts',
     requireAuth((request, viewer) => {
       const tag = request.params.tag ?? '';
-      const page = cursorPage(hashtags.posts(tag), cursorQuery(request));
-      return apiResponse(presenters.hashtags.postsPage(hashtags.find(tag), page, viewer));
+      const posts = hashtags.posts(tag, viewer);
+      const page = cursorPage(posts, cursorQuery(request));
+      return apiResponse(presenters.hashtags.postsPage(hashtags.find(tag, posts), page, viewer));
     }),
   );
 }

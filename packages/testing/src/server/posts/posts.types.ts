@@ -1,5 +1,10 @@
-import type { Attachment, Post, PostUpdateResult, Span } from 'itd-api';
+import type { Attachment, CreatePollInput, Poll, Post, PostUpdateResult, Span } from 'itd-api';
 import type { CursorPagination } from '../shared/pagination.types.js';
+
+/** Счётчики вариантов и один набор выбранных ID на каждого участника. @internal */
+export interface PollRecord extends Pick<Poll, 'id' | 'question' | 'multipleChoice' | 'options'> {
+  votes: Map<string, string[]>;
+}
 
 /** Пост в хранилище mock-server. @internal */
 export interface PostRecord {
@@ -8,6 +13,7 @@ export interface PostRecord {
   content: string;
   spans: Span[];
   attachments: Attachment[];
+  poll?: PollRecord;
   /** Пост, который репостнули: непосредственный родитель, а не начало цепочки. */
   originalPostId: string | null;
   wallRecipientId: string | null;
@@ -22,6 +28,7 @@ export interface NewPost {
   content: string;
   spans: Span[];
   attachments?: Attachment[];
+  poll?: CreatePollInput;
   wallRecipientId: string | null;
 }
 

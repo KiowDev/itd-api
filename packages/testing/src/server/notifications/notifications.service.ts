@@ -1,5 +1,7 @@
 import { MockDomainError } from '../shared/domain.errors.js';
 import type { MockStore } from '../store/mock.store.js';
+import { blocked } from '../users/users.privacy.js';
+import { allowsNotification } from './notifications.settings.js';
 import type { NotificationInput, NotificationRecord } from './notifications.types.js';
 
 type NotificationListener = (record: NotificationRecord) => void;
@@ -13,11 +15,19 @@ export class NotificationService {
     this.#store = store;
   }
 
-  /** Создаёт уведомление. Действие над собой и неизвестный получатель уведомления не создают. */
+  /** Проверяет настройки до записи, чтобы список, счётчик и поток видели одни события. */
   notify(input: NotificationInput): NotificationRecord | undefined {
-    if (input.recipientId === input.actorId || !this.#store.users.has(input.recipientId)) {
+    const recipient = this.#store.users.get(input.recipientId);
+    const actor = this.#store.users.get(input.actorId);
+    if (
+      !recipient ||
+      !actor ||
+      actor === recipient ||
+      recipient.deactivated ||
+      blocked(recipient, actor) ||
+      !allowsNotification(recipient.notificationSettings, input.type)
+    )
       return undefined;
-    }
     const createdAt = this.#store.now();
     const record: NotificationRecord = {
       id: this.#store.nextNotificationId(),

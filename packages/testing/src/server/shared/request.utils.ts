@@ -22,6 +22,15 @@ export function stringField(body: Record<string, unknown>, key: string): string 
   return value;
 }
 
+/** Массив непустых ID в порядке запроса. Для пакетного чтения допустим пустой список. */
+export function idList(body: Record<string, unknown>, key: string): string[] {
+  const ids = body[key];
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && id.trim())) {
+    throw MockDomainError.validation(`${key}: ожидается список ID`);
+  }
+  return ids;
+}
+
 /** Сохраняет порядок вложений. Пустой массив при правке снимает все вложения. */
 export function attachmentIds(value: unknown): string[] {
   if (value === undefined) return [];

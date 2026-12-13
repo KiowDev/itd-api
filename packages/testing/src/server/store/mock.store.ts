@@ -47,6 +47,7 @@ export class MockStore {
   readonly #postIds = new IdSequence((value) => `post-${value}`);
   readonly #commentIds = new IdSequence((value) => `comment-${value}`);
   readonly #notificationIds = new IdSequence((value) => `notification-${value}`);
+  #seededNotificationIds = new Set<string>();
   readonly #chatIds = new IdSequence((value) => `chat-${value}`);
   readonly #messageIds = new IdSequence((value) => `message-${value}`);
   #seededMessageIds = new Set<string>();
@@ -70,7 +71,7 @@ export class MockStore {
   }
 
   nextNotificationId(): string {
-    return this.#notificationIds.next((id) => this.notifications.some((item) => item.id === id));
+    return this.#notificationIds.next((id) => this.#seededNotificationIds.has(id));
   }
 
   /** Выдаёт ID диалога, пропуская занятые в хранилище значения. */
@@ -98,6 +99,7 @@ export class MockStore {
     this.posts = contents.posts;
     this.comments = contents.comments;
     this.notifications = contents.notifications;
+    this.#seededNotificationIds = new Set(contents.notifications.map(({ id }) => id));
     this.chats = contents.chats;
     this.files.clear();
     this.chatUploads.clear();

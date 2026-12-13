@@ -8,10 +8,20 @@ export function createSnapshot(store: MockStore, users: UserPresenter): MockServ
     users: [...store.users.values()].map((user) => ({
       ...users.myProfile(user),
       following: [...user.following].sort(),
+      followRequests: [...user.followRequests].sort(),
+      blocked: [...user.blocked].sort(),
+      messageAllowlist: [...user.messageAllowlist.keys()],
+      messageAccess: user.messageAccess,
+      showLastSeen: user.showLastSeen,
+      notificationSettings: user.notificationSettings,
+      pins: [...user.pins.values()],
+      activePin: user.profile.pin?.slug ?? null,
+      pinnedPostId: user.pinnedPostId,
       deactivated: user.deactivated,
     })),
-    posts: [...store.posts.values()].map((post) => ({
+    posts: [...store.posts.values()].map(({ poll, ...post }) => ({
       ...post,
+      ...(poll && { poll: { ...poll, votes: Object.fromEntries(poll.votes) } }),
       likedBy: [...post.likedBy].sort(),
     })),
     comments: [...store.comments.values()].map((comment) => ({

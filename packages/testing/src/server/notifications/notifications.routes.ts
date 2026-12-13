@@ -3,6 +3,7 @@ import { apiResponse, jsonResponse } from '../../http/responses.utils.js';
 import { offsetPage } from '../shared/pagination.utils.js';
 import { objectBody, offsetQuery } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
+import { notificationSettings } from './notifications.settings.js';
 
 export function registerNotificationRoutes({
   services,
@@ -11,6 +12,23 @@ export function registerNotificationRoutes({
   requireAuth,
 }: MockRouteContext): void {
   const { notifications } = services;
+
+  route(
+    HttpMethod.Get,
+    '/api/notifications/settings',
+    requireAuth((_, user) => jsonResponse(user.notificationSettings)),
+  );
+  route(
+    HttpMethod.Put,
+    '/api/notifications/settings',
+    requireAuth((request, user) => {
+      user.notificationSettings = notificationSettings(
+        objectBody(request),
+        user.notificationSettings,
+      );
+      return jsonResponse(user.notificationSettings);
+    }),
+  );
 
   route(
     HttpMethod.Get,

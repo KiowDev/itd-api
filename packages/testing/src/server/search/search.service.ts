@@ -1,5 +1,6 @@
 import type { HashtagService } from '../hashtags/hashtags.service.js';
 import type { UserService } from '../users/users.service.js';
+import type { UserRecord } from '../users/users.types.js';
 import type { SearchResults } from './search.types.js';
 
 /** Как и прод, поиск отдаёт не больше пяти пользователей и пяти хэштегов. */
@@ -16,12 +17,12 @@ export class SearchService {
   }
 
   /** Решётка в начале и пробелы по краям запроса не учитываются. */
-  search(query: string): SearchResults {
+  search(query: string, viewer?: UserRecord): SearchResults {
     const text = query.trim().replace(/^#/, '');
     if (!text) return { users: [], hashtags: [] };
     return {
-      users: this.#users.search(text, SEARCH_LIMIT),
-      hashtags: this.#hashtags.searchByPrefix(text, SEARCH_LIMIT),
+      users: this.#users.search(text, SEARCH_LIMIT, viewer),
+      hashtags: this.#hashtags.searchByPrefix(text, SEARCH_LIMIT, viewer),
     };
   }
 }

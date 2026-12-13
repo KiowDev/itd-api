@@ -1,9 +1,14 @@
 import type {
   Attachment,
+  CreatePollInput,
   ItdClientOptions,
   ItdClock,
   MyProfile,
   Notification,
+  NotificationSettings,
+  Pin,
+  PollOption,
+  PrivacySettings,
   ShopOrder,
   ShopProduct,
   Span,
@@ -29,6 +34,7 @@ import type { ShopService } from './shop/shop.service.js';
 import type { UserPresenter } from './users/users.presenter.js';
 import type { UserService } from './users/users.service.js';
 
+/** Исходный профиль, настройки и связи пользователя. */
 export interface MockUserSeed {
   id?: string;
   username?: string;
@@ -45,16 +51,36 @@ export interface MockUserSeed {
   isPrivate?: boolean;
   isPhoneVerified?: boolean;
   subscription?: MyProfile['subscription'];
+  /** ID действующих подписок, включая одобренные подписки на закрытые профили. */
   following?: readonly string[];
+  /** ID заблокированных пользователей. */
+  blocked?: readonly string[];
+  /** ID отправителей, которым можно писать независимо от messageAccess. */
+  messageAllowlist?: readonly string[];
+  /** По умолчанию писать разрешено всем. */
+  messageAccess?: PrivacySettings['messageAccess'];
+  /** Показывать время последнего посещения в публичном профиле. */
+  showLastSeen?: boolean;
+  /** Неуказанные настройки включены. */
+  notificationSettings?: Partial<NotificationSettings>;
+  /** Значки, доступные для выбора в профиле. */
+  pins?: readonly Pin[];
+  /** Slug выбранного значка из pins. */
+  activePin?: string | null;
+  /** Собственная запись, закреплённая на стене. */
+  pinnedPostId?: string | null;
   deactivated?: boolean;
 }
 
+/** Исходная запись и её связи с пользователями и другими записями. */
 export interface MockPostSeed {
   id?: string;
   authorId: string;
   content?: string;
   spans?: readonly Span[];
   attachments?: readonly Attachment[];
+  /** Варианты получают стабильные ID при загрузке поста. */
+  poll?: CreatePollInput;
   /** Пост, который репостнули. Репост репоста ссылается на репост, а не на начало цепочки. */
   originalPostId?: string | null;
   wallRecipientId?: string | null;
@@ -132,6 +158,16 @@ export interface MockShopOrderSnapshot {
 export type MockUserSnapshot = Readonly<Omit<MyProfile, 'subscription'>> & {
   readonly subscription: Readonly<MyProfile['subscription']>;
   readonly following: readonly string[];
+  /** Входящие заявки на подписку. */
+  readonly followRequests: readonly string[];
+  readonly blocked: readonly string[];
+  readonly messageAllowlist: readonly string[];
+  readonly messageAccess: PrivacySettings['messageAccess'];
+  readonly showLastSeen: boolean;
+  readonly notificationSettings: Readonly<NotificationSettings>;
+  readonly pins: readonly Readonly<Pin>[];
+  readonly activePin: string | null;
+  readonly pinnedPostId: string | null;
   readonly deactivated: boolean;
 };
 
@@ -142,6 +178,14 @@ export interface MockPostSnapshot {
   readonly content: string;
   readonly spans: readonly Readonly<Span>[];
   readonly attachments: readonly Readonly<Attachment>[];
+  /** Варианты и выбор каждого проголосовавшего по ID пользователя. */
+  readonly poll?: {
+    readonly id: string;
+    readonly question: string;
+    readonly multipleChoice: boolean;
+    readonly options: readonly Readonly<PollOption>[];
+    readonly votes: Readonly<Record<string, readonly string[]>>;
+  };
   readonly originalPostId: string | null;
   readonly wallRecipientId: string | null;
   readonly createdAt: string;

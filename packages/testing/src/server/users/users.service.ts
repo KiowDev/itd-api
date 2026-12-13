@@ -5,6 +5,7 @@ import { MockErrorCode } from '../shared/domain.constants.js';
 import { MockDomainError } from '../shared/domain.errors.js';
 import type { MockStore } from '../store/mock.store.js';
 import { UsernameIssue } from './users.constants.js';
+import { blocked } from './users.privacy.js';
 import type { ProfilePatch, UserRecord } from './users.types.js';
 import { clanOf, isImageAvatar, isUsernameFormatValid, usernameKey } from './users.utils.js';
 
@@ -76,7 +77,39 @@ export class UserService {
     user.deactivated = false;
   }
 
-  /** Подписывает на пользователя. Уведомление получает только новая подписка. */
+  /** Блокировка отменяет подписки и заявки в обе стороны. Снятие их не восстанавливает. */
+  block(owner: UserRecord, target: UserRecord): void {
+    if (owner === target) throw MockDomainError.validation('Нельзя заблокировать себя');
+    owner.blocked.add(target.profile.id);
+    this.unfollow(owner, target);
+    this.unfollow(target, owner);
+  }
+
+  /** Снимает только блокировку со стороны владельца. */
+  unblock(owner: UserRecord, target: UserRecord): void {
+    owner.blocked.delete(target.profile.id);
+  }
+
+  /** Возвращает активных пользователей в порядке переданных идентификаторов. */
+  byIds(ids: Iterable<string>): UserRecord[] {
+    const result: UserRecord[] = [];
+    for (const id of ids) {
+      const user = this.get(id);
+      if (user && !user.deactivated) result.push(user);
+    }
+    return result;
+  }
+
+  /** Исключение привязано к ID отправителя. Повторное добавление сохраняет дату. */
+  setAllowed(owner: UserRecord, id: string, allowed: boolean): void {
+    if (owner.profile.id === id)
+      throw MockDomainError.validation('Нельзя добавить себя в исключения');
+    if (!this.isActive(id)) throw MockDomainError.notFound('Пользователь не найден');
+    if (!allowed) owner.messageAllowlist.delete(id);
+    else if (!owner.messageAllowlist.has(id)) owner.messageAllowlist.set(id, this.#store.now());
+  }
+
+  /** Подписка на закрытый профиль создаёт заявку без изменения счётчиков. */
   follow(follower: UserRecord, target: UserRecord): void {
     if (follower === target) {
       throw MockDomainError.badRequest(
@@ -84,11 +117,17 @@ export class UserService {
         'Нельзя подписаться на себя',
       );
     }
+    if (blocked(follower, target)) throw MockDomainError.forbidden('Подписка недоступна');
     if (follower.following.has(target.profile.id)) return;
-    follower.following.add(target.profile.id);
+    if (target.profile.isPrivate) {
+      if (target.followRequests.has(follower.profile.id)) return;
+      target.followRequests.add(follower.profile.id);
+    } else {
+      follower.following.add(target.profile.id);
+    }
     this.#notifications.notify({
       recipientId: target.profile.id,
-      type: NotificationType.Follow,
+      type: target.profile.isPrivate ? NotificationType.FollowRequest : NotificationType.Follow,
       actorId: follower.profile.id,
       entityId: follower.profile.id,
     });
@@ -96,6 +135,7 @@ export class UserService {
 
   unfollow(follower: UserRecord, target: UserRecord): void {
     follower.following.delete(target.profile.id);
+    target.followRequests.delete(follower.profile.id);
   }
 
   isFollowing(follower: UserRecord, target: UserRecord): boolean {
@@ -104,16 +144,14 @@ export class UserService {
 
   /** Подписчики пользователя в порядке хранения. */
   followers(user: UserRecord): UserRecord[] {
-    return [...this.#store.users.values()].filter((candidate) =>
-      candidate.following.has(user.profile.id),
+    return [...this.#store.users.values()].filter(
+      (candidate) => !candidate.deactivated && candidate.following.has(user.profile.id),
     );
   }
 
   /** Подписки пользователя в порядке подписки. */
   following(user: UserRecord): UserRecord[] {
-    return [...user.following]
-      .map((id) => this.#store.users.get(id))
-      .filter((candidate): candidate is UserRecord => candidate !== undefined);
+    return this.byIds(user.following);
   }
 
   /** Кланы — группы активных пользователей с одним `clanAvatar`, самые большие первыми. */
@@ -134,7 +172,7 @@ export class UserService {
    * Активные пользователи, у которых запрос входит в username или отображаемое имя без учёта
    * регистра. Сначала точное совпадение username, затем совпадение начала username.
    */
-  search(query: string, limit: number): UserRecord[] {
+  search(query: string, limit: number, viewer?: UserRecord): UserRecord[] {
     const needle = query.toLowerCase();
     if (!needle) return [];
     const rank = (user: UserRecord): number => {
@@ -146,6 +184,7 @@ export class UserService {
       .filter(
         (user) =>
           !user.deactivated &&
+          (!viewer || !blocked(user, viewer)) &&
           (usernameKey(user.profile.username).includes(needle) ||
             user.profile.displayName.toLowerCase().includes(needle)),
       )
@@ -169,13 +208,17 @@ export class UserService {
   followersCount(user: UserRecord): number {
     let count = 0;
     for (const candidate of this.#store.users.values()) {
-      if (candidate.following.has(user.profile.id)) count += 1;
+      if (!candidate.deactivated && candidate.following.has(user.profile.id)) count += 1;
     }
     return count;
   }
 
   followingCount(user: UserRecord): number {
-    return user.following.size;
+    let count = 0;
+    for (const id of user.following) {
+      if (this.isActive(id)) count += 1;
+    }
+    return count;
   }
 
   #assertUsername(user: UserRecord, username: string): void {

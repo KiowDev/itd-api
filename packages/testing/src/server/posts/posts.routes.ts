@@ -8,12 +8,14 @@ import { cursorPage } from '../shared/pagination.utils.js';
 import {
   attachmentIds,
   cursorQuery,
+  idList,
   objectBody,
   spansField,
   stringField,
 } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
 import type { UserRecord } from '../users/users.types.js';
+import { pollInput, pollResult, vote } from './posts.poll.js';
 import type { PostRecord } from './posts.types.js';
 
 export function registerPostRoutes({
@@ -32,7 +34,7 @@ export function registerPostRoutes({
     switch (tab) {
       case null:
       case FeedTab.Popular:
-        return posts.feed();
+        return posts.feed(viewer);
       case FeedTab.Following:
         return posts.followingFeed(viewer);
       case FeedTab.Clan:
@@ -52,7 +54,7 @@ export function registerPostRoutes({
     HttpMethod.Get,
     '/api/posts/user/:user',
     requireAuth((request, viewer) =>
-      postPage(request, viewer, posts.wall(users.require(request.params.user ?? ''))),
+      postPage(request, viewer, posts.wall(users.require(request.params.user ?? ''), viewer)),
     ),
   );
 
@@ -69,8 +71,8 @@ export function registerPostRoutes({
     '/api/posts',
     requireAuth((request, user) => {
       const body = objectBody(request);
-      if ('poll' in body) throw MockDomainError.validation('Mock server не поддерживает опросы');
       const post = posts.create(user, {
+        ...('poll' in body && { poll: pollInput(body.poll) }),
         attachments: services.files.attachments(attachmentIds(body.attachmentIds)),
         content: stringField(body, 'content') ?? '',
         spans: spansField(body) ?? [],
@@ -84,7 +86,9 @@ export function registerPostRoutes({
     HttpMethod.Get,
     '/api/posts/:postId',
     requireAuth((request, viewer) =>
-      apiResponse(presenters.posts.post(posts.requireActive(request.params.postId ?? ''), viewer)),
+      apiResponse(
+        presenters.posts.post(posts.requireActive(request.params.postId ?? '', viewer), viewer),
+      ),
     ),
   );
 
@@ -136,9 +140,37 @@ export function registerPostRoutes({
     }),
   );
 
+  for (const method of [HttpMethod.Post, HttpMethod.Delete]) {
+    route(
+      method,
+      '/api/posts/:postId/pin',
+      requireAuth(({ params }, user) =>
+        apiResponse(posts.pin(user, params.postId ?? '', method === HttpMethod.Post)),
+      ),
+    );
+  }
+
+  route(
+    HttpMethod.Post,
+    '/api/posts/:postId/poll/vote',
+    requireAuth((request, user) => {
+      const post = posts.requireActive(request.params.postId ?? '', user);
+      vote(post, user.profile.id, idList(objectBody(request), 'optionIds'));
+      return apiResponse(pollResult(post, user.profile.id));
+    }),
+  );
+  route(
+    HttpMethod.Post,
+    '/api/posts/stats',
+    requireAuth((request, viewer) => {
+      const ids = idList(objectBody(request), 'ids');
+      return apiResponse({ posts: presenters.posts.stats(posts.byIds(ids, viewer), viewer) });
+    }),
+  );
+
   const reaction = (liked: boolean): MockHandler =>
     requireAuth((request, user) => {
-      const post = posts.requireActive(request.params.postId ?? '');
+      const post = posts.requireActive(request.params.postId ?? '', user);
       if (liked) posts.like(user, post);
       else posts.unlike(user, post);
       return apiResponse(presenters.posts.likeResult(post, liked));

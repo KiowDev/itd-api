@@ -1,15 +1,17 @@
 import { NotificationType } from 'itd-api';
-import { userFixture } from '../../fixtures/models.fixtures.js';
 import { MockServerSeedError } from '../../testing.errors.js';
 import type { CommentRecord } from '../comments/comments.types.js';
 import type { NotificationRecord } from '../notifications/notifications.types.js';
+import { createPoll, pollInput } from '../posts/posts.poll.js';
 import type { PostRecord } from '../posts/posts.types.js';
 import type { MockPostSeed, MockServerSeed } from '../server.types.js';
+import { blocked } from '../users/users.privacy.js';
 import type { UserRecord } from '../users/users.types.js';
-import { isImageAvatar, isUsernameFormatValid, usernameKey } from '../users/users.utils.js';
+import { isUsernameFormatValid, usernameKey } from '../users/users.utils.js';
 import { buildChats } from './chats.builder.js';
-import { seedTime } from './seed.utils.js';
+import { seedTime, seedValue } from './seed.utils.js';
 import type { MockStoreContents } from './store.types.js';
+import { buildUser } from './users.builder.js';
 
 function at<T>(values: readonly T[], index: number): T {
   const value = values[index];
@@ -119,6 +121,11 @@ export function buildStoreContents(
   userSeeds.forEach((item, index) => {
     const id = at(userIds, index);
     requireKnownUsers(item.following ?? [], `Пользователь ${id} в подписках`);
+    requireKnownUsers(item.blocked ?? [], `Пользователь ${id} в блокировках`);
+    requireKnownUsers(item.messageAllowlist ?? [], `Пользователь ${id} в исключениях`);
+    if (item.blocked?.includes(id) || item.messageAllowlist?.includes(id)) {
+      throw new MockServerSeedError(`Пользователь ${id} указал себя в блокировках или исключениях`);
+    }
     if (item.following?.includes(id)) {
       throw new MockServerSeedError(`Пользователь ${id} подписан сам на себя`);
     }
@@ -192,24 +199,23 @@ export function buildStoreContents(
   const comments = new Map<string, CommentRecord>();
   const notifications: NotificationRecord[] = [];
   userSeeds.forEach((item, index) => {
-    const { following = [], deactivated = false, ...fields } = item;
     const id = at(userIds, index);
-    const profile = userFixture({
-      ...fields,
+    users.set(
       id,
-      username: at(usernames, index),
-      displayName: item.displayName ?? `Тестовый пользователь ${index + 1}`,
-      createdAt: seedTime(item.createdAt, `Пользователь ${id}`, now),
-    });
-    if (profile.clanAvatar === undefined && !isImageAvatar(profile.avatar)) {
-      profile.clanAvatar = profile.avatar;
-    }
-    users.set(id, { profile, following: new Set(following), deactivated });
+      seedValue(`Пользователь ${id}`, () => buildUser(item, id, at(usernames, index), index, now)),
+    );
   });
   postSeeds.forEach((item, index) => {
     const id = at(postIds, index);
+    const poll =
+      item.poll === undefined
+        ? undefined
+        : seedValue(`Пост ${id}`, () =>
+            createPoll(id, pollInput({ multipleChoice: false, ...item.poll })),
+          );
     posts.set(id, {
       id,
+      ...(poll && { poll }),
       authorId: item.authorId,
       content: item.content ?? '',
       spans: structuredClone([...(item.spans ?? [])]),
@@ -223,6 +229,21 @@ export function buildStoreContents(
       deleted: item.deleted ?? false,
     });
   });
+  for (const [id, user] of users) {
+    if (user.pinnedPostId !== null) {
+      const post = posts.get(user.pinnedPostId);
+      if (!post || post.deleted || post.authorId !== id || post.wallRecipientId) {
+        throw new MockServerSeedError(
+          `Невозможно закрепить пост ${user.pinnedPostId} у пользователя ${id}`,
+        );
+      }
+    }
+    for (const targetId of user.following) {
+      const target = users.get(targetId);
+      if (target && blocked(user, target))
+        throw new MockServerSeedError(`Блокировка несовместима с подпиской ${id} на ${targetId}`);
+    }
+  }
   commentSeeds.forEach((item, index) => {
     const id = at(commentIds, index);
     comments.set(id, {

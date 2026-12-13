@@ -5,6 +5,7 @@ import { MockDomainError } from '../shared/domain.errors.js';
 import { numberedPage } from '../shared/pagination.utils.js';
 import { numberedQuery, objectBody, stringField } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
+import { blocked, canReadProfile } from './users.privacy.js';
 import type { ProfilePatch, UserRecord } from './users.types.js';
 
 /** Как и прод, списки подписчиков и подписок отдают не больше 20 записей за раз. */
@@ -97,7 +98,10 @@ export function registerUserRoutes({
   const userPage = (request: MockRequest, viewer: UserRecord, list: readonly UserRecord[]) =>
     apiResponse(
       presenters.users.userPage(
-        numberedPage(list, numberedQuery(request, USER_LIST_LIMIT)),
+        numberedPage(
+          list.filter((user) => !blocked(user, viewer)),
+          numberedQuery(request, USER_LIST_LIMIT),
+        ),
         viewer,
       ),
     );
@@ -105,17 +109,19 @@ export function registerUserRoutes({
   route(
     HttpMethod.Get,
     '/api/users/:user/followers',
-    requireAuth((request, viewer) =>
-      userPage(request, viewer, users.followers(users.require(request.params.user ?? ''))),
-    ),
+    requireAuth((request, viewer) => {
+      const owner = users.require(request.params.user ?? '');
+      return userPage(request, viewer, canReadProfile(owner, viewer) ? users.followers(owner) : []);
+    }),
   );
 
   route(
     HttpMethod.Get,
     '/api/users/:user/following',
-    requireAuth((request, viewer) =>
-      userPage(request, viewer, users.following(users.require(request.params.user ?? ''))),
-    ),
+    requireAuth((request, viewer) => {
+      const owner = users.require(request.params.user ?? '');
+      return userPage(request, viewer, canReadProfile(owner, viewer) ? users.following(owner) : []);
+    }),
   );
 
   route(HttpMethod.Get, '/api/users/stats/top-clans', () =>
@@ -128,7 +134,7 @@ export function registerUserRoutes({
     requireAuth((request, viewer) => {
       const target = users.require(request.params.user ?? '');
       users.follow(viewer, target);
-      return apiResponse(presenters.users.followResult(target));
+      return apiResponse(presenters.users.followResult(viewer, target));
     }),
   );
 

@@ -3,6 +3,7 @@ import { commentFixture } from '../../fixtures/models.fixtures.js';
 import type { CursorSlice, NumberedSlice } from '../shared/pagination.types.js';
 import { numberedPagination } from '../shared/pagination.utils.js';
 import type { UserPresenter } from '../users/users.presenter.js';
+import { blocked } from '../users/users.privacy.js';
 import type { UserService } from '../users/users.service.js';
 import type { UserRecord } from '../users/users.types.js';
 import type { CommentService } from './comments.service.js';
@@ -22,8 +23,12 @@ export class CommentPresenter {
 
   /** Страница комментариев первого уровня; `total` — число всех комментариев первого уровня. */
   page(slice: CursorSlice<CommentRecord>, viewer: UserRecord, total: number): CommentPage {
+    const ids = new Set(slice.items.map((comment) => comment.id));
+    const replies = this.#comments.countsFor(ids, viewer, 'parentCommentId');
     return {
-      comments: slice.items.map((comment) => this.comment(comment, viewer)),
+      comments: slice.items.map((comment) =>
+        this.comment(comment, viewer, replies.get(comment.id) ?? 0),
+      ),
       hasMore: slice.hasMore,
       nextCursor: slice.nextCursor,
       total,
@@ -49,7 +54,8 @@ export class CommentPresenter {
     return { liked, likesCount: comment.likedBy.size };
   }
 
-  comment(comment: CommentRecord, viewer: UserRecord): Comment {
+  /** У нового комментария и у ответа в двухуровневой ветке нет собственных ответов. */
+  comment(comment: CommentRecord, viewer: UserRecord, repliesCount = 0): Comment {
     const author = this.#users.get(comment.authorId);
     if (!author) throw new Error(`У комментария ${comment.id} нет автора ${comment.authorId}`);
     const replyTo = comment.replyToUserId ? this.#users.get(comment.replyToUserId) : undefined;
@@ -59,10 +65,12 @@ export class CommentPresenter {
       author: this.#userPresenter.author(author),
       attachments: structuredClone(comment.attachments),
       likesCount: comment.likedBy.size,
-      repliesCount: this.#comments.activeReplyCount(comment),
+      repliesCount,
       isLiked: comment.likedBy.has(viewer.profile.id),
       createdAt: comment.createdAt,
-      ...(replyTo ? { replyTo: this.#userPresenter.replyTo(replyTo) } : {}),
+      ...(replyTo && !blocked(replyTo, viewer)
+        ? { replyTo: this.#userPresenter.replyTo(replyTo) }
+        : {}),
     });
   }
 }

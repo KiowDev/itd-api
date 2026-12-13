@@ -1,6 +1,8 @@
 import { type ChatActionType, ChatUpdateType, type WebSocketLike } from 'itd-api';
 import type { TokenAuthenticator } from '../shared/token.authenticator.js';
 import type { MockStore } from '../store/mock.store.js';
+import { blocked } from '../users/users.privacy.js';
+import type { UserRecord } from '../users/users.types.js';
 import type { ChatMutation } from './chats.events.js';
 import { ChatJournal } from './chats.journal.js';
 import { type ChatSocket, chatWebSocket } from './chats.socket.js';
@@ -48,8 +50,9 @@ export class ChatDelivery {
   }
 
   /** Пользователь в сети, пока открыто хотя бы одно соединение. */
-  online(userId: string): boolean {
-    return this.#sessions.has(userId);
+  online(userId: string, viewer: UserRecord): boolean {
+    const user = this.#store.users.get(userId);
+    return !!user && this.#sessions.has(userId) && !blocked(viewer, user);
   }
 
   /** Действия видит только собеседник с открытым диалогом. */
@@ -111,8 +114,11 @@ export class ChatDelivery {
 
   /** Появление и уход собеседника не меняют позицию в журнале. */
   #presence(userId: string, online: boolean): void {
+    const user = this.#store.users.get(userId);
+    if (!user) return;
     for (const { other } of this.#store.chats.forUser(userId)?.values() ?? []) {
-      if (other.deleted) continue;
+      const viewer = this.#store.users.get(other.userId);
+      if (!viewer || other.deleted || blocked(user, viewer)) continue;
       this.#send(other.userId, { type: ChatUpdateType.Presence, user_id: userId, online });
     }
   }

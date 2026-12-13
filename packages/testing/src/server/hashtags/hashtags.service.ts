@@ -1,6 +1,7 @@
 import type { Hashtag } from 'itd-api';
 import type { PostService } from '../posts/posts.service.js';
 import type { PostRecord } from '../posts/posts.types.js';
+import type { UserRecord } from '../users/users.types.js';
 import { hashtagKey, hashtagNames } from './hashtags.utils.js';
 
 /** Сводка по хэштегу: сколько активных постов и когда появился последний. */
@@ -21,39 +22,41 @@ export class HashtagService {
     this.#posts = posts;
   }
 
-  /** Хэштег по имени без учёта регистра и решётки. */
-  find(name: string): Hashtag | undefined {
-    return this.#usage().get(hashtagKey(name))?.hashtag;
+  /** Для страницы берёт число видимых записей из выборки до пагинации. */
+  find(name: string, posts = this.posts(name)): Hashtag | undefined {
+    if (!posts.length) return undefined;
+    const key = hashtagKey(name);
+    return { id: `hashtag-${key}`, name: key, postsCount: posts.length };
   }
 
   /** Активные посты с хэштегом, сначала новые. */
-  posts(name: string): PostRecord[] {
+  posts(name: string, viewer?: UserRecord): PostRecord[] {
     const key = hashtagKey(name);
-    return this.#posts.feed().filter((post) => hashtagNames(post).includes(key));
+    return this.#posts.feed(viewer).filter((post) => hashtagNames(post).includes(key));
   }
 
   /** Хэштеги свежих постов: сначала те, чей последний пост новее. */
-  trending(limit: number): Hashtag[] {
-    return [...this.#usage().values()]
+  trending(limit: number, viewer?: UserRecord): Hashtag[] {
+    return [...this.#usage(viewer).values()]
       .sort((a, b) => b.latestPostAt.localeCompare(a.latestPostAt) || byName(a.hashtag, b.hashtag))
       .slice(0, limit)
       .map((usage) => usage.hashtag);
   }
 
   /** Хэштеги, имя которых начинается с запроса, самые популярные первыми. */
-  searchByPrefix(query: string, limit: number): Hashtag[] {
+  searchByPrefix(query: string, limit: number, viewer?: UserRecord): Hashtag[] {
     const prefix = hashtagKey(query);
     if (!prefix) return [];
-    return [...this.#usage().values()]
+    return [...this.#usage(viewer).values()]
       .map((usage) => usage.hashtag)
       .filter((hashtag) => hashtag.name.startsWith(prefix))
       .sort((a, b) => b.postsCount - a.postsCount || byName(a, b))
       .slice(0, limit);
   }
 
-  #usage(): Map<string, HashtagUsage> {
+  #usage(viewer?: UserRecord): Map<string, HashtagUsage> {
     const usage = new Map<string, HashtagUsage>();
-    for (const post of this.#posts.feed()) {
+    for (const post of this.#posts.feed(viewer)) {
       for (const name of hashtagNames(post)) {
         const current = usage.get(name);
         if (current) {

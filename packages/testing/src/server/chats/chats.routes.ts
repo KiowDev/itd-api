@@ -88,15 +88,17 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
   route(
     HttpMethod.Get,
     `${MESSENGER}/presence/:userId`,
-    requireAuth(({ params }) => jsonResponse({ online: events.online(params.userId ?? '') })),
+    requireAuth(({ params }, viewer) =>
+      jsonResponse({ online: events.online(params.userId ?? '', viewer) }),
+    ),
   );
   route(
     HttpMethod.Post,
     `${MESSENGER}/presence`,
-    requireAuth((request) => {
+    requireAuth((request, viewer) => {
       const ids = requiredIds(objectBody(request), 'user_ids');
       return jsonResponse({
-        presence: Object.fromEntries(ids.map((id) => [id, events.online(id)])),
+        presence: Object.fromEntries(ids.map((id) => [id, events.online(id, viewer)])),
       });
     }),
   );
@@ -105,7 +107,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
     `${CHAT}/action`,
     inChat((view, request) => {
       const { action, progress } = chatAction(objectBody(request));
-      events.action(view, action, progress);
+      chats.sendAction(view, action, progress);
       return emptyResponse();
     }),
   );

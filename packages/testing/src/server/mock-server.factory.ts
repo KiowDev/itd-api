@@ -20,6 +20,7 @@ import { createRouteContext } from './shared/route.context.js';
 import type { RegisteredHandler } from './shared/route.types.js';
 import { registerShopRoutes } from './shop/shop.routes.js';
 import { registerUserRoutes } from './users/users.routes.js';
+import { registerUserSettings } from './users/users.settings.routes.js';
 
 export type {
   CreateMockServerOptions,
@@ -61,6 +62,7 @@ export function createMockServer(options: CreateMockServerOptions = {}): MockSer
     routes,
   );
   registerUserRoutes(context);
+  registerUserSettings(context);
   registerPostRoutes(context);
   registerCommentRoutes(context);
   registerNotificationRoutes(context);
