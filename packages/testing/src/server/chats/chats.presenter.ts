@@ -1,3 +1,4 @@
+import type { ChatMediaPage } from 'itd-api';
 import type { HistoryPage } from './chats.history.js';
 import { reactionCounts } from './chats.reactions.js';
 import type { ChatService } from './chats.service.js';
@@ -87,6 +88,19 @@ export function chatHistory(view: ChatView, page: HistoryPage, eventSeq: number)
     has_older: page.hasOlder,
     has_newer: page.hasNewer,
     target_message_id: page.around,
+  };
+}
+
+/** Поля сообщения в галерее следуют формату мессенджера, метаданные файла сохраняются. */
+export function chatMedia({ items, nextBefore }: ChatMediaPage) {
+  return {
+    items: items.map(({ messageId, senderId, createdAt, file }) => ({
+      message_id: messageId,
+      sender_id: senderId,
+      created_at: createdAt,
+      file,
+    })),
+    next_before: nextBefore,
   };
 }
 

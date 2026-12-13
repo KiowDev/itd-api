@@ -3,11 +3,13 @@ import type { MockRequest } from '../../http/request.types.js';
 import { emptyResponse, jsonResponse } from '../../http/responses.utils.js';
 import { MockDomainError } from '../shared/domain.errors.js';
 import { positiveInt } from '../shared/numbers.utils.js';
-import { attachmentIds, objectBody } from '../shared/request.utils.js';
+import { attachmentIds, idList, objectBody } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
 import { historyAround, historyBefore } from './chats.history.js';
+import { heardMessages, markHeard, mediaBefore } from './chats.media.js';
 import {
   chatHistory,
+  chatMedia,
   chatSummary,
   editedMessage,
   forwardedMessages,
@@ -20,6 +22,7 @@ import {
   content,
   flag,
   forwardInput,
+  mediaCategory,
   messageInput,
   reactionInput,
   requiredField,
@@ -129,6 +132,36 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
     inChat((view) => jsonResponse(chatSummary(view))),
   );
 
+  route(
+    HttpMethod.Get,
+    `${CHAT}/media`,
+    inChat((view, { query }) => {
+      const category = mediaCategory(query.get('category'));
+      const page = mediaBefore(
+        view,
+        category,
+        query.get('before'),
+        positiveInt(query.get('limit'), 50),
+      );
+      return jsonResponse(chatMedia(page));
+    }),
+  );
+  route(
+    HttpMethod.Post,
+    `${CHAT}/heard`,
+    inChat((view, request) => {
+      const ids = idList(objectBody(request), 'message_ids');
+      return jsonResponse({ message_ids: heardMessages(view, ids) });
+    }),
+  );
+  route(
+    HttpMethod.Post,
+    `${MESSAGES}/:messageId/heard`,
+    inChat((view, { params }) => {
+      markHeard(view, params.messageId ?? '');
+      return emptyResponse();
+    }),
+  );
   route(
     HttpMethod.Post,
     `${CHAT}/file-links`,

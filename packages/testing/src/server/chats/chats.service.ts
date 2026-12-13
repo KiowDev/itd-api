@@ -10,6 +10,7 @@ import { blocked, canMessage } from '../users/users.privacy.js';
 import type { UserService } from '../users/users.service.js';
 import type { ChatDelivery } from './chats.delivery.js';
 import type { ChatMutation } from './chats.events.js';
+import { replaceAttachments } from './chats.media.js';
 import { replaceReactions } from './chats.reactions.js';
 import type {
   ChatMessageRecord,
@@ -211,9 +212,9 @@ export class ChatService {
       throw MockDomainError.forbidden('Нельзя изменить чужое сообщение');
     }
     requireContent({ ...message, ...content });
-    Object.assign(message, content);
-    if (message.attachments.length) view.chat.withAttachments.add(message);
-    else view.chat.withAttachments.delete(message);
+    message.text = content.text;
+    if (content.entities) message.entities = content.entities;
+    if (content.attachments) replaceAttachments(view.chat, message, content.attachments);
     message.editedAt = this.#store.now();
     this.#changed(view, { type: 'message_edited', message });
     return message;

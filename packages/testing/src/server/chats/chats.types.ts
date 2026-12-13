@@ -22,6 +22,8 @@ export interface MockChatMessageSeed {
   clientMessageId?: string;
   /** Выбранные реакции по ID участника. */
   reactions?: Readonly<Record<string, readonly ChatReaction[]>>;
+  /** ID участников, прослушавших голосовую запись. */
+  heardBy?: readonly string[];
 }
 
 /** Личный диалог. Сообщения задаются от старых к новым. */
@@ -47,6 +49,8 @@ export interface MockChatMessageSnapshot {
   readonly clientMessageId: string | undefined;
   readonly forwardedFrom: Readonly<ForwardSource> | null;
   readonly hiddenFor: readonly string[];
+  /** Отметки прослушивания по ID участника. */
+  readonly heardBy: readonly string[];
   readonly reactions: Readonly<Record<string, readonly Readonly<ChatReaction>[]>>;
   readonly reactionVersion: string;
 }
@@ -110,6 +114,8 @@ export interface ChatMessageRecord {
   forwardedFrom: ForwardSource | null;
   /** Участники, для которых сообщение скрыто. */
   hiddenFor?: Set<string>;
+  /** Создаётся при первом прослушивании голосового сообщения. */
+  heardBy?: Set<string>;
   reactions?: Map<string, readonly ChatReaction[]>;
   reactionVersion: number;
   /** Уже применённые операции замены реакций по ID участника. */

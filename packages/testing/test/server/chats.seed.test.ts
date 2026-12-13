@@ -74,6 +74,22 @@ const invalid: [string, MockChatSeed[]][] = [
   ['повтор ID чата', [dialog, { id: 'dm', participants: [{ userId: CAROL }, { userId: ALICE }] }]],
   ['повтор ID сообщения', [{ participants, messages: [first, first] }]],
   ['чужой автор', [{ participants, messages: [{ ...first, senderId: CAROL }] }]],
+  ['прослушивание текста', [{ participants, messages: [{ ...first, heardBy: [BOB] }] }]],
+  [
+    'прослушивание посторонним',
+    [
+      {
+        participants,
+        messages: [
+          {
+            ...first,
+            heardBy: [CAROL],
+            attachments: [{ fileId: 'voice', url: '/voice', mime: 'audio/ogg', waveform: 'AQ==' }],
+          },
+        ],
+      },
+    ],
+  ],
   [
     'чужая реакция',
     [

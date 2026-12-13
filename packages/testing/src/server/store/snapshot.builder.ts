@@ -33,9 +33,10 @@ export function createSnapshot(store: MockStore, users: UserPresenter): MockServ
       id,
       participants,
       messages: messages.map(
-        ({ reactionOperations, hiddenFor, reactions, reactionVersion, ...message }) => ({
+        ({ reactionOperations, hiddenFor, heardBy, reactions, reactionVersion, ...message }) => ({
           ...message,
           hiddenFor: hiddenFor ? [...hiddenFor] : [],
+          heardBy: heardBy ? [...heardBy] : [],
           reactions: reactions ? Object.fromEntries(reactions) : {},
           reactionVersion: String(reactionVersion),
         }),

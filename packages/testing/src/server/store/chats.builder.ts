@@ -1,4 +1,5 @@
 import { MockServerSeedError } from '../../testing.errors.js';
+import { isVoice } from '../chats/chats.media.js';
 import { validSelection } from '../chats/chats.reactions.js';
 import type { MockChatSeed } from '../chats/chats.types.js';
 import { appendMessage, clientKey, createChat } from '../chats/chats.utils.js';
@@ -34,6 +35,12 @@ export function buildChats(
       }
       if (!ids.includes(item.senderId)) {
         throw new MockServerSeedError(`Автор сообщения ${messageId} не участвует в чате ${id}`);
+      }
+      if (
+        item.heardBy?.length &&
+        (!item.attachments?.some(isVoice) || item.heardBy.some((userId) => !ids.includes(userId)))
+      ) {
+        throw new MockServerSeedError(`Некорректные отметки прослушивания сообщения ${messageId}`);
       }
       if (item.reactions) {
         for (const [userId, reactions] of Object.entries(item.reactions)) {

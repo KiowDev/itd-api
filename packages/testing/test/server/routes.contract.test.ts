@@ -107,6 +107,9 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
   [HttpMethod.Post, `${MESSENGER}/users/${BOB}/messages`, { text: 'Привет' }],
   [HttpMethod.Post, MESSAGES, { text: 'Сообщение', attachments: ['mock-file-2'] }],
   [HttpMethod.Post, `${CHAT}/file-links`, { file_ids: ['mock-file-2'] }],
+  [HttpMethod.Get, `${CHAT}/media?category=0`],
+  [HttpMethod.Post, `${MESSAGES}/second/heard`],
+  [HttpMethod.Post, `${CHAT}/heard`, { message_ids: ['second'] }],
   [HttpMethod.Get, MESSAGES],
   [HttpMethod.Get, `${MESSAGES}/around/first`],
   [HttpMethod.Patch, `${MESSAGES}/first`, { text: 'Правка' }],
@@ -145,12 +148,6 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
   [HttpMethod.Post, '/api/users/me/restore'],
 ];
 
-/** Существующие в API ресурсы, которые mock-server намеренно не моделирует. */
-const UNSUPPORTED: ReadonlyArray<readonly [string, string]> = [
-  [HttpMethod.Post, `${CHAT}/heard`],
-  [HttpMethod.Get, `${CHAT}/media`],
-];
-
 function makeContractServer() {
   const server = createMockServer({
     seed: {
@@ -176,7 +173,14 @@ function makeContractServer() {
           participants: [{ userId: ALICE, isRequest: true }, { userId: BOB }],
           messages: [
             { id: 'first', senderId: ALICE, text: 'Первое' },
-            { id: 'second', senderId: BOB, text: 'Второе' },
+            {
+              id: 'second',
+              senderId: BOB,
+              text: 'Второе',
+              attachments: [
+                { fileId: 'voice', url: '/voice', mime: 'audio/webm', waveform: 'AA==' },
+              ],
+            },
           ],
         },
         {
@@ -243,10 +247,10 @@ describe('createMockServer: контракт маршрутов', () => {
     expect(server.unsupportedRequests).toEqual([]);
   });
 
-  it.each(UNSUPPORTED)('явно не поддерживает %s %s', async (method, path) => {
+  it('регистрирует обращение к неизвестному маршруту', async () => {
     const { server, send } = makeContractServer();
-
-    const response = await send(method, path);
+    const path = '/api/unknown';
+    const response = await send(HttpMethod.Get, path);
 
     expect(response.status).toBe(501);
     await expect(response.json()).resolves.toMatchObject({

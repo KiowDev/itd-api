@@ -65,6 +65,7 @@ export function appendMessage(
   if (input.reactions) {
     message.reactions = new Map(Object.entries(structuredClone(input.reactions)));
   }
+  if (input.heardBy?.length) message.heardBy = new Set(input.heardBy);
   if (message.attachments.length) chat.withAttachments.add(message);
   if (input.clientMessageId) {
     chat.clientMessages.set(clientKey(input.senderId, input.clientMessageId), message);

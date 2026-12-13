@@ -1,5 +1,6 @@
 import {
   ChatActionType,
+  ChatMediaCategory,
   type ChatReaction,
   type ChatTextEntity,
   type ForwardChatMessagesInput,
@@ -13,6 +14,13 @@ import { requireContent } from './chats.utils.js';
 
 /** JSON-объект до проверки полей запроса. */
 type Body = Record<string, unknown>;
+
+/** Категория обязательна, ноль обозначает фото и видео. */
+export function mediaCategory(value: string | null): ChatMediaCategory {
+  const category = Object.values(ChatMediaCategory).find((item) => String(item) === value);
+  if (category === undefined) throw MockDomainError.validation('Неизвестная категория вложений');
+  return category;
+}
 
 /** Проверяет непустую строку, сохраняя исходные пробелы. */
 export function requiredField(body: Body, key: string): string {
