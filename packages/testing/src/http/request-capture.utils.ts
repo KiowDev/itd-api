@@ -65,14 +65,12 @@ function binaryRecord(bytes: Uint8Array): Readonly<{ byteLength: number }> {
   return Object.freeze({ byteLength: bytes.byteLength });
 }
 
+/** Разбирает тело, сохраняя исходный запрос доступным пользовательскому обработчику. */
 export async function readMockRequest(
   request: Request,
+  url: URL,
   params: RouteParams = {},
 ): Promise<MockRequest> {
-  const url = new URL(request.url);
-  const clone = request.clone();
-  const contentType = clone.headers.get('content-type')?.toLowerCase() ?? '';
-
   let bodyType: RecordedBodyType = RecordedBodyType.Empty;
   let body: unknown;
   let text: string | undefined;
@@ -80,7 +78,9 @@ export async function readMockRequest(
   let formData: FormData | undefined;
   let bytes: Uint8Array | undefined;
 
-  if (request.method !== 'GET' && request.method !== 'HEAD' && clone.body !== null) {
+  if (request.body !== null) {
+    const clone = request.clone();
+    const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
     if (contentType.includes('application/json') || contentType.includes('+json')) {
       bodyType = RecordedBodyType.Json;
       text = await clone.text();
@@ -134,13 +134,11 @@ export function recordRequest(
     if (isSecret(name)) url.searchParams.set(name, REDACTED);
   }
 
-  let body: unknown;
-  if (input.bodyType === RecordedBodyType.Json) body = redactValue(input.json);
-  else if (input.bodyType === RecordedBodyType.FormData && input.formData)
+  let body = input.body;
+  if (input.bodyType === RecordedBodyType.FormData && input.formData)
     body = formRecord(input.formData);
   else if (input.bodyType === RecordedBodyType.Binary && input.bytes)
     body = binaryRecord(input.bytes);
-  else body = input.body;
 
   return Object.freeze({
     sequence,

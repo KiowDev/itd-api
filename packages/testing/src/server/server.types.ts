@@ -1,4 +1,5 @@
 import type {
+  Attachment,
   ItdClientOptions,
   ItdClock,
   MyProfile,
@@ -11,8 +12,10 @@ import type { MockEventTransport } from '../events/mock-event.transport.js';
 import type { RecordedRequest } from '../http/request.types.js';
 import type { MockHandler } from '../http/router.types.js';
 import type { ChatService } from './chats/chats.service.js';
+import type { MockChatSeed, MockChatSnapshot } from './chats/chats.types.js';
 import type { CommentPresenter } from './comments/comments.presenter.js';
 import type { CommentService } from './comments/comments.service.js';
+import type { FileService } from './files/files.service.js';
 import type { HashtagPresenter } from './hashtags/hashtags.presenter.js';
 import type { HashtagService } from './hashtags/hashtags.service.js';
 import type { NotificationPresenter } from './notifications/notifications.presenter.js';
@@ -51,6 +54,7 @@ export interface MockPostSeed {
   authorId: string;
   content?: string;
   spans?: readonly Span[];
+  attachments?: readonly Attachment[];
   /** Пост, который репостнули. Репост репоста ссылается на репост, а не на начало цепочки. */
   originalPostId?: string | null;
   wallRecipientId?: string | null;
@@ -66,6 +70,7 @@ export interface MockCommentSeed {
   parentCommentId?: string | null;
   replyToUserId?: string;
   content?: string;
+  attachments?: readonly Attachment[];
   createdAt?: string;
   likedBy?: readonly string[];
   deleted?: boolean;
@@ -95,6 +100,7 @@ export interface MockServerSeed {
   posts?: readonly MockPostSeed[];
   comments?: readonly MockCommentSeed[];
   notifications?: readonly MockNotificationSeed[];
+  chats?: readonly MockChatSeed[];
   shopProducts?: readonly ShopProduct[];
   shopOrders?: readonly MockShopOrderSeed[];
 }
@@ -110,6 +116,7 @@ export interface MockServerSnapshot {
   readonly posts: readonly MockPostSnapshot[];
   readonly comments: readonly MockCommentSnapshot[];
   readonly notifications: readonly MockNotificationSnapshot[];
+  readonly chats: readonly MockChatSnapshot[];
   readonly shopProducts: readonly Readonly<ShopProduct>[];
   readonly shopOrders: readonly MockShopOrderSnapshot[];
 }
@@ -134,6 +141,7 @@ export interface MockPostSnapshot {
   readonly authorId: string;
   readonly content: string;
   readonly spans: readonly Readonly<Span>[];
+  readonly attachments: readonly Readonly<Attachment>[];
   readonly originalPostId: string | null;
   readonly wallRecipientId: string | null;
   readonly createdAt: string;
@@ -150,6 +158,7 @@ export interface MockCommentSnapshot {
   readonly parentCommentId: string | null;
   readonly replyToUserId: string | undefined;
   readonly content: string;
+  readonly attachments: readonly Readonly<Attachment>[];
   readonly createdAt: string;
   readonly editedAt: string | null;
   readonly likedBy: readonly string[];
@@ -202,6 +211,7 @@ export interface MockServices {
   readonly comments: CommentService;
   readonly notifications: NotificationService;
   readonly chats: ChatService;
+  readonly files: FileService;
   readonly hashtags: HashtagService;
   readonly search: SearchService;
   readonly shop: ShopService;

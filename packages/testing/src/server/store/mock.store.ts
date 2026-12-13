@@ -1,9 +1,11 @@
 import type { ItdClock, ShopProduct } from 'itd-api';
 import type { CommentRecord } from '../comments/comments.types.js';
+import type { ChatUpload, FileRecord } from '../files/files.types.js';
 import type { NotificationRecord } from '../notifications/notifications.types.js';
 import type { PostRecord } from '../posts/posts.types.js';
 import type { ShopAccessRecord, ShopOrderReceipt, ShopOrderRecord } from '../shop/shop.types.js';
 import type { UserRecord } from '../users/users.types.js';
+import { ChatIndex } from './chat.index.js';
 import type { MockStoreContents } from './store.types.js';
 
 /** Сквозной генератор идентификаторов, пропускающий уже занятые значения. */
@@ -34,6 +36,10 @@ export class MockStore {
   posts = new Map<string, PostRecord>();
   comments = new Map<string, CommentRecord>();
   notifications: NotificationRecord[] = [];
+  chats = new ChatIndex();
+  readonly chatSequences = new Map<string, number>();
+  readonly files = new Map<string, FileRecord>();
+  readonly chatUploads = new Map<string, ChatUpload>();
   shopProducts = new Map<string, ShopProduct>();
   shopOrders = new Map<string, ShopOrderRecord>();
   readonly shopAccess = new Map<string, ShopAccessRecord>();
@@ -42,6 +48,10 @@ export class MockStore {
   readonly #postIds = new IdSequence((value) => `post-${value}`);
   readonly #commentIds = new IdSequence((value) => `comment-${value}`);
   readonly #notificationIds = new IdSequence((value) => `notification-${value}`);
+  readonly #chatIds = new IdSequence((value) => `chat-${value}`);
+  readonly #messageIds = new IdSequence((value) => `message-${value}`);
+  #seededMessageIds = new Set<string>();
+  readonly #uploadIds = new IdSequence((value) => `upload-${value}`);
   readonly #shopOrderNumbers = new IdSequence((value) => `SHOP-${String(value).padStart(6, '0')}`);
 
   constructor(clock: ItdClock) {
@@ -64,6 +74,21 @@ export class MockStore {
     return this.#notificationIds.next((id) => this.notifications.some((item) => item.id === id));
   }
 
+  /** Выдаёт ID диалога, пропуская занятые в хранилище значения. */
+  nextChatId(): string {
+    return this.#chatIds.next((id) => this.chats.byId.has(id));
+  }
+
+  /** Выдаёт сквозной ID сообщения для всех диалогов с учётом ID из seed. */
+  nextMessageId(): string {
+    return this.#messageIds.next((id) => this.#seededMessageIds.has(id));
+  }
+
+  /** Номер загрузки не переиспользуется после её завершения. */
+  nextUploadId(): string {
+    return this.#uploadIds.next((id) => this.chatUploads.has(id));
+  }
+
   nextShopOrderNumber(): string {
     return this.#shopOrderNumbers.next((number) => this.shopOrders.has(number));
   }
@@ -74,6 +99,12 @@ export class MockStore {
     this.posts = contents.posts;
     this.comments = contents.comments;
     this.notifications = contents.notifications;
+    this.chats = contents.chats;
+    this.chatSequences.clear();
+    this.files.clear();
+    this.chatUploads.clear();
+    this.#uploadIds.reset(1);
+    this.#seededMessageIds = contents.seededMessageIds;
     this.shopProducts = contents.shopProducts;
     this.shopOrders = contents.shopOrders;
     this.shopAccess.clear();
@@ -81,6 +112,8 @@ export class MockStore {
     this.#postIds.reset(contents.postSequence);
     this.#commentIds.reset(contents.commentSequence);
     this.#notificationIds.reset(contents.notificationSequence);
+    this.#chatIds.reset(contents.chats.byId.size + 1);
+    this.#messageIds.reset(contents.seededMessageIds.size + 1);
     this.#shopOrderNumbers.reset(contents.shopOrderSequence);
   }
 }

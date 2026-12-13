@@ -17,9 +17,14 @@ function compile(route: MockRoute): CompiledRoute {
   return { source: route, regexp: new RegExp(`^${parts.join('/')}$`), keys };
 }
 
-export function matchRoute(compiled: CompiledRoute, request: Request): RouteMatch | undefined {
-  if (compiled.source.method.toUpperCase() !== request.method.toUpperCase()) return undefined;
-  const match = compiled.regexp.exec(new URL(request.url).pathname);
+/** Сопоставляет маршрут с уже разобранным путём и HTTP-методом в верхнем регистре. */
+export function matchRoute(
+  compiled: CompiledRoute,
+  method: string,
+  pathname: string,
+): RouteMatch | undefined {
+  if (compiled.source.method !== method) return undefined;
+  const match = compiled.regexp.exec(pathname);
   if (!match) return undefined;
   const params: Record<string, string> = {};
   compiled.keys.forEach((key, index) => {

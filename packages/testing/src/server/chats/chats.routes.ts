@@ -1,115 +1,247 @@
 import { HttpMethod } from '../../http/http.constants.js';
-import { jsonResponse } from '../../http/responses.utils.js';
+import type { MockRequest } from '../../http/request.types.js';
+import { emptyResponse, jsonResponse } from '../../http/responses.utils.js';
 import { MockDomainError } from '../shared/domain.errors.js';
 import { positiveInt } from '../shared/numbers.utils.js';
-import { objectBody, stringField } from '../shared/request.utils.js';
+import { attachmentIds, objectBody } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
+import { historyAround, historyBefore } from './chats.history.js';
+import {
+  chatHistory,
+  chatSummary,
+  editedMessage,
+  forwardedMessages,
+  messageReactions,
+  sentMessage,
+} from './chats.presenter.js';
+import { REACTION_CATALOG } from './chats.reactions.js';
+import {
+  content,
+  flag,
+  forwardInput,
+  messageIds,
+  messageInput,
+  reactionInput,
+  requiredField,
+} from './chats.request.js';
+import type { ChatView } from './chats.types.js';
+import { chatActivity, requireMessage } from './chats.utils.js';
 
 const MESSENGER = '/api/v1/messenger';
 const CHATS = `${MESSENGER}/chats`;
+const CHAT = `${CHATS}/:chatId`;
+const MESSAGES = `${CHAT}/messages`;
+const REACTIONS = `${MESSAGES}/:messageId/reactions`;
 
-function requiredField(body: Record<string, unknown>, key: string): string {
-  const value = stringField(body, key);
-  if (!value?.trim()) throw MockDomainError.validation(`${key}: ожидается непустая строка`);
-  return value;
-}
-
-/** Тело текстового сообщения для базового сценария mock-server. */
-function messageText(body: Record<string, unknown>): string {
-  if (body.attachments || body.entities || body.reply_to_id || body.client_message_id) {
-    throw MockDomainError.validation('Mock server поддерживает только простые текстовые сообщения');
-  }
-  return requiredField(body, 'text');
-}
-
-/** Маршруты для сценария от открытия диалога до прочтения сообщения. */
+/** Маршруты мессенджера возвращают JSON без обёртки data. */
 export function registerChatRoutes({ services, requireAuth, route }: MockRouteContext): void {
-  const { chats, users } = services;
-  const requireTarget = (id: string, senderId: string) => {
-    if (id === senderId) throw MockDomainError.validation('Укажите собеседника');
-    if (users.find(id)?.profile.id !== id) throw MockDomainError.notFound('Пользователь не найден');
-    return id;
-  };
+  const { chats, files } = services;
+  const inChat = (handler: (view: ChatView, request: MockRequest) => Response) =>
+    requireAuth((request, user) =>
+      handler(chats.require(request.params.chatId ?? '', user.profile.id), request),
+    );
 
   route(
     HttpMethod.Get,
     CHATS,
-    requireAuth((request, user) =>
-      jsonResponse(
-        chats.list(
-          user.profile.id,
-          request.query.get('before'),
-          positiveInt(request.query.get('limit'), 20, 100),
-        ),
-      ),
-    ),
+    requireAuth(({ query }, { profile }) => {
+      const { page, nextBefore } = chats.list(
+        profile.id,
+        query.get('before'),
+        positiveInt(query.get('limit'), 20),
+      );
+      return jsonResponse({
+        chats: page.map((item) => chatSummary(item.view, item)),
+        next_before: nextBefore,
+        event_seq: chats.sequence(profile.id),
+      });
+    }),
   );
+
+  // Статический путь должен предшествовать /:chatId.
+  route(
+    HttpMethod.Get,
+    `${CHATS}/unread`,
+    requireAuth((_, { profile }) => {
+      const { total, chatsWithUnread } = chats.unread(profile.id);
+      return jsonResponse({
+        total,
+        chats_with_unread: chatsWithUnread,
+        event_seq: chats.sequence(profile.id),
+      });
+    }),
+  );
+
   route(
     HttpMethod.Post,
     `${CHATS}/dm`,
-    requireAuth((request, user) => {
-      const target = requireTarget(
+    requireAuth((request, { profile }) => {
+      const { view, created } = chats.open(
+        profile.id,
         requiredField(objectBody(request), 'target_user_id'),
-        user.profile.id,
       );
-      return jsonResponse(chats.open(user.profile.id, target));
+      return jsonResponse({ chat_id: view.chat.id, created });
     }),
   );
   route(
     HttpMethod.Get,
-    `${CHATS}/:chatId`,
-    requireAuth((request, user) =>
-      jsonResponse(chats.get(request.params.chatId ?? '', user.profile.id)),
-    ),
+    CHAT,
+    inChat((view) => jsonResponse(chatSummary(view))),
+  );
+
+  route(
+    HttpMethod.Post,
+    `${CHAT}/file-links`,
+    inChat((view, request) => {
+      const links = chats.fileLinks(view, attachmentIds(objectBody(request).file_ids));
+      return jsonResponse({ links });
+    }),
+  );
+
+  route(
+    HttpMethod.Get,
+    MESSAGES,
+    inChat((view, { query }) => {
+      const page = historyBefore(view, query.get('before'), positiveInt(query.get('limit'), 50));
+      return jsonResponse(chatHistory(view, page));
+    }),
   );
   route(
     HttpMethod.Get,
-    `${CHATS}/:chatId/messages`,
-    requireAuth((request, user) =>
-      jsonResponse(
-        chats.messages(
-          request.params.chatId ?? '',
-          user.profile.id,
-          request.query.get('before'),
-          positiveInt(request.query.get('limit'), 50, 100),
-        ),
-      ),
-    ),
+    `${MESSAGES}/around/:messageId`,
+    inChat((view, { query, params }) => {
+      const page = historyAround(view, params.messageId ?? '', positiveInt(query.get('limit'), 40));
+      return jsonResponse(chatHistory(view, page));
+    }),
   );
+
   route(
     HttpMethod.Post,
-    `${CHATS}/:chatId/messages`,
-    requireAuth((request, user) =>
-      jsonResponse(
-        chats.send(request.params.chatId ?? '', user.profile.id, messageText(objectBody(request))),
-        { status: 201 },
-      ),
-    ),
+    MESSAGES,
+    inChat((view, request) => {
+      const sent = chats.send(view, messageInput(objectBody(request), files));
+      return jsonResponse(sentMessage(sent), { status: 201 });
+    }),
   );
   route(
     HttpMethod.Post,
     `${MESSENGER}/users/:userId/messages`,
-    requireAuth((request, user) => {
-      const text = messageText(objectBody(request));
-      const target = requireTarget(request.params.userId ?? '', user.profile.id);
-      const { chat_id } = chats.open(user.profile.id, target);
-      return jsonResponse(
-        { ...chats.send(chat_id, user.profile.id, text), chat_id },
-        { status: 201 },
+    requireAuth((request, { profile }) => {
+      const input = messageInput(objectBody(request), files);
+      if (input.replyToId) throw MockDomainError.validation('Для ответа укажите ID чата');
+      const { view } = chats.open(profile.id, request.params.userId ?? '');
+      const sent = chats.send(view, input);
+      return jsonResponse({ ...sentMessage(sent), chat_id: view.chat.id }, { status: 201 });
+    }),
+  );
+  route(
+    HttpMethod.Patch,
+    `${MESSAGES}/:messageId`,
+    inChat((view, request) => {
+      const message = chats.edit(
+        view,
+        request.params.messageId ?? '',
+        content(objectBody(request), files),
       );
+      return jsonResponse(editedMessage(message));
     }),
   );
   route(
     HttpMethod.Post,
-    `${CHATS}/:chatId/read`,
-    requireAuth((request, user) =>
+    `${MESSAGES}/forward`,
+    inChat((view, request) => {
+      const result = chats.forward(view, forwardInput(objectBody(request)));
+      return jsonResponse(forwardedMessages(result));
+    }),
+  );
+
+  for (const [scope, everyone] of [
+    ['me', false],
+    ['all', true],
+  ] as const) {
+    route(
+      HttpMethod.Post,
+      `${MESSAGES}/delete-for-${scope}`,
+      inChat((view, request) =>
+        jsonResponse(chats.deleteMessages(view, messageIds(objectBody(request)), everyone)),
+      ),
+    );
+    route(
+      HttpMethod.Post,
+      `${CHAT}/clear-history${everyone ? '-all' : ''}`,
+      inChat((view) => {
+        chats.clear(view, everyone);
+        return jsonResponse({ event_seq: chats.sequence(view.self.userId) });
+      }),
+    );
+  }
+  route(
+    HttpMethod.Post,
+    `${CHAT}/delete`,
+    inChat((view, request) => {
+      chats.clear(view, flag(objectBody(request), 'for_everyone'), true);
+      return jsonResponse({ event_seq: chats.sequence(view.self.userId) });
+    }),
+  );
+
+  route(
+    HttpMethod.Post,
+    `${CHAT}/read`,
+    inChat((view, request) => {
+      chats.markRead(view, requiredField(objectBody(request), 'last_read_message'));
+      return jsonResponse({
+        last_read_message: view.self.readMessageId,
+        remaining_unread: chatActivity(view).unread,
+      });
+    }),
+  );
+  for (const [path, field, setting] of [
+    ['pin', 'is_pinned', 'isPinned'],
+    ['mute', 'is_muted', 'isMuted'],
+    ['unread', 'unread', 'markedUnread'],
+  ] as const) {
+    route(
+      HttpMethod.Patch,
+      `${CHAT}/${path}`,
+      inChat((view, request) => {
+        chats.setSetting(view, setting, flag(objectBody(request), field));
+        return emptyResponse();
+      }),
+    );
+  }
+  route(
+    HttpMethod.Post,
+    `${CHAT}/accept`,
+    inChat((view) => {
+      chats.setSetting(view, 'isRequest', false);
+      return emptyResponse();
+    }),
+  );
+
+  route(
+    HttpMethod.Get,
+    `${MESSENGER}/reactions/available`,
+    requireAuth(() => jsonResponse(REACTION_CATALOG)),
+  );
+  route(
+    HttpMethod.Get,
+    REACTIONS,
+    inChat((view, { params }) =>
       jsonResponse(
-        chats.markRead(
-          request.params.chatId ?? '',
-          user.profile.id,
-          requiredField(objectBody(request), 'last_read_message'),
-        ),
+        messageReactions(requireMessage(view, params.messageId ?? ''), view.self.userId),
       ),
     ),
+  );
+  route(
+    HttpMethod.Put,
+    REACTIONS,
+    inChat((view, request) => {
+      const message = chats.setReactions(
+        view,
+        request.params.messageId ?? '',
+        reactionInput(objectBody(request)),
+      );
+      return jsonResponse(messageReactions(message, view.self.userId));
+    }),
   );
 }

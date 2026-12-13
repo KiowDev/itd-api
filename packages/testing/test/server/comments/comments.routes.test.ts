@@ -4,6 +4,28 @@ import { createMockServer } from '../../../src/index.js';
 import { ALICE, BOB, CAROL } from '../test-server.utils.js';
 
 describe('createMockServer: комментарии', () => {
+  it('сохраняет готовые ID вложений комментария и ответа без предварительной загрузки', async () => {
+    const server = createMockServer({
+      seed: {
+        users: [{ id: ALICE }, { id: BOB }],
+        posts: [{ id: 'post', authorId: BOB }],
+        comments: [{ id: 'root', authorId: BOB, postId: 'post' }],
+      },
+    });
+    const client = new ItdClient(server.clientOptions({ as: ALICE }));
+    const input = { content: 'Файл', attachmentIds: ['file'] };
+    const comment = await client.posts.comment('post', input);
+    const reply = await client.comments.reply('root', input);
+    expect(comment.attachments).toMatchObject([
+      { id: 'file', type: 'image', url: expect.any(String) },
+    ]);
+    expect(reply.attachments).toEqual(comment.attachments);
+    expect((await client.comments.replies('root')).items[0]?.attachments).toEqual(
+      reply.attachments,
+    );
+    await client.close();
+  });
+
   it('отправляет уведомление адресату ответа', async () => {
     const server = createMockServer({
       seed: {

@@ -2,7 +2,13 @@ import { HttpMethod } from '../../http/http.constants.js';
 import { apiResponse, emptyResponse } from '../../http/responses.utils.js';
 import type { MockHandler } from '../../http/router.types.js';
 import { cursorPage, numberedPage } from '../shared/pagination.utils.js';
-import { cursorQuery, numberedQuery, objectBody, stringField } from '../shared/request.utils.js';
+import {
+  attachmentIds,
+  cursorQuery,
+  numberedQuery,
+  objectBody,
+  stringField,
+} from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
 
 export function registerCommentRoutes({
@@ -28,10 +34,12 @@ export function registerCommentRoutes({
     '/api/posts/:postId/comments',
     requireAuth((request, user) => {
       const post = posts.requireActive(request.params.postId ?? '');
+      const body = objectBody(request);
       const comment = comments.create(
         post,
         user,
-        stringField(objectBody(request), 'content') ?? '',
+        stringField(body, 'content') ?? '',
+        services.files.attachments(attachmentIds(body.attachmentIds)),
       );
       return apiResponse(presenters.comments.comment(comment, user), { status: 201 });
     }),
@@ -58,6 +66,7 @@ export function registerCommentRoutes({
         user,
         stringField(body, 'content') ?? '',
         stringField(body, 'replyToUserId'),
+        services.files.attachments(attachmentIds(body.attachmentIds)),
       );
       return apiResponse(presenters.comments.comment(reply, user), { status: 201 });
     }),

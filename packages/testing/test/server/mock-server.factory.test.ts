@@ -83,6 +83,23 @@ describe('createMockServer: жизненный цикл', () => {
     remove();
   });
 
+  it('применяет разовый ответ перед переопределением и сохраняет исходные Response', async () => {
+    const server = makeServer();
+    const path = '/api/users/me';
+    const url = `https://mock.itd.test${path}`;
+    const response = new Response('override');
+    const failure = new Response('retry', { status: 503 });
+    const remove = server.override(HttpMethod.Get, path, () => response);
+    server.failNext(HttpMethod.Get, path, failure);
+    expect(await (await server.fetch(url)).text()).toBe('retry');
+    expect(await (await server.fetch(url)).text()).toBe('override');
+    expect(await (await server.fetch(url)).text()).toBe('override');
+    expect(failure.bodyUsed).toBe(false);
+    expect(response.bodyUsed).toBe(false);
+    remove();
+    expect((await server.fetch(url)).status).toBe(401);
+  });
+
   it('не маскирует отсутствующие маршруты', async () => {
     const server = makeServer();
     const client = new ItdClient(server.clientOptions({ as: 'alice' }));

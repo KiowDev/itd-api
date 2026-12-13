@@ -8,6 +8,7 @@ import { compileRoute, defineRoute, matchRoute } from '../http/router.utils.js';
 import { ItdTestingError } from '../testing.errors.js';
 import { registerChatRoutes } from './chats/chats.routes.js';
 import { registerCommentRoutes } from './comments/comments.routes.js';
+import { registerFileRoutes } from './files/files.routes.js';
 import { registerHashtagRoutes } from './hashtags/hashtags.routes.js';
 import { registerNotificationRoutes } from './notifications/notifications.routes.js';
 import { registerPostRoutes } from './posts/posts.routes.js';
@@ -65,39 +66,36 @@ export function createMockServer(options: CreateMockServerOptions = {}): MockSer
   registerCommentRoutes(context);
   registerNotificationRoutes(context);
   registerChatRoutes(context);
+  registerFileRoutes(context);
   registerHashtagRoutes(context);
   registerSearchRoutes(context);
   registerShopRoutes(context);
 
-  const dispatch = async (
-    registered: RegisteredHandler,
-    request: Request,
-    params: Readonly<Record<string, string>>,
-  ): Promise<Response> => {
-    const parsed = await readMockRequest(request, params);
-    requests.push(recordRequest(parsed, ++requestSequence, clock.now()));
-    return (await registered.handler(parsed)).clone();
-  };
-
   const fetchImpl: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
-    const candidates = [...failures, ...overrides, ...routes];
-    for (const registered of candidates) {
-      const match = matchRoute(registered.compiled, request);
-      if (!match) continue;
-      const failureIndex = failures.indexOf(registered);
-      if (failureIndex >= 0) failures.splice(failureIndex, 1);
-      return dispatch(registered, request, match.params);
+    const method = request.method.toUpperCase();
+    const url = new URL(request.url);
+    for (const group of [failures, overrides, routes]) {
+      for (const registered of group) {
+        const match = matchRoute(registered.compiled, method, url.pathname);
+        if (!match) continue;
+        if (group === failures) failures.splice(failures.indexOf(registered), 1);
+        const parsed = await readMockRequest(request, url, match.params);
+        requests.push(recordRequest(parsed, ++requestSequence, clock.now()));
+        const response = await registered.handler(parsed);
+        // Только внешний обработчик может вернуть тот же Response повторно.
+        return group === routes ? response : response.clone();
+      }
     }
 
-    const parsed = await readMockRequest(request);
+    const parsed = await readMockRequest(request, url);
     const recorded = recordRequest(parsed, ++requestSequence, clock.now());
     requests.push(recorded);
     unsupportedRequests.push(recorded);
     return apiErrorResponse(
       501,
       MockErrorCode.RouteNotImplemented,
-      `Mock server не реализует ${request.method} ${new URL(request.url).pathname}`,
+      `Mock server не реализует ${request.method} ${url.pathname}`,
     );
   };
 
@@ -160,7 +158,7 @@ export function createMockServer(options: CreateMockServerOptions = {}): MockSer
     failNext(method, path, responder) {
       registerExternal(failures, method, path, async (request) => {
         if (responder instanceof Error) throw responder;
-        return responder instanceof Response ? responder.clone() : responder(request);
+        return responder instanceof Response ? responder : responder(request);
       });
     },
     override(method, path, handler) {

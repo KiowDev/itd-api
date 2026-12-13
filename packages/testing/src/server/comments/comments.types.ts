@@ -1,4 +1,4 @@
-import type { Comment } from 'itd-api';
+import type { Attachment, Comment } from 'itd-api';
 import type { NumberedPagination } from '../shared/pagination.types.js';
 
 /** Комментарий или ответ в хранилище mock-server. @internal */
@@ -9,6 +9,7 @@ export interface CommentRecord {
   parentCommentId: string | null;
   replyToUserId: string | undefined;
   content: string;
+  attachments: Attachment[];
   createdAt: string;
   editedAt: string | null;
   likedBy: Set<string>;

@@ -1,4 +1,4 @@
-import type { Post, PostUpdateResult, Span } from 'itd-api';
+import type { Attachment, Post, PostUpdateResult, Span } from 'itd-api';
 import type { CursorPagination } from '../shared/pagination.types.js';
 
 /** Пост в хранилище mock-server. @internal */
@@ -7,6 +7,7 @@ export interface PostRecord {
   authorId: string;
   content: string;
   spans: Span[];
+  attachments: Attachment[];
   /** Пост, который репостнули: непосредственный родитель, а не начало цепочки. */
   originalPostId: string | null;
   wallRecipientId: string | null;
@@ -20,6 +21,7 @@ export interface PostRecord {
 export interface NewPost {
   content: string;
   spans: Span[];
+  attachments?: Attachment[];
   wallRecipientId: string | null;
 }
 

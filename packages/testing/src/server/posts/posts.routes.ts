@@ -5,19 +5,16 @@ import { apiResponse, emptyResponse } from '../../http/responses.utils.js';
 import type { MockHandler } from '../../http/router.types.js';
 import { MockDomainError } from '../shared/domain.errors.js';
 import { cursorPage } from '../shared/pagination.utils.js';
-import { cursorQuery, objectBody, spansField, stringField } from '../shared/request.utils.js';
+import {
+  attachmentIds,
+  cursorQuery,
+  objectBody,
+  spansField,
+  stringField,
+} from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
 import type { UserRecord } from '../users/users.types.js';
 import type { PostRecord } from './posts.types.js';
-
-/** Отклоняет вложения и опросы: mock-server их не моделирует. */
-function rejectUnsupportedPostFields(body: Record<string, unknown>): void {
-  for (const field of ['attachmentIds', 'poll']) {
-    if (field in body) {
-      throw MockDomainError.validation(`mock-server не поддерживает ${field} при создании поста`);
-    }
-  }
-}
 
 export function registerPostRoutes({
   services,
@@ -72,8 +69,9 @@ export function registerPostRoutes({
     '/api/posts',
     requireAuth((request, user) => {
       const body = objectBody(request);
-      rejectUnsupportedPostFields(body);
+      if ('poll' in body) throw MockDomainError.validation('Mock server не поддерживает опросы');
       const post = posts.create(user, {
+        attachments: services.files.attachments(attachmentIds(body.attachmentIds)),
         content: stringField(body, 'content') ?? '',
         spans: spansField(body) ?? [],
         wallRecipientId: stringField(body, 'wallRecipientId') ?? null,

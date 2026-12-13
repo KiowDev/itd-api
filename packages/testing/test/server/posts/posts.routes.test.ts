@@ -407,10 +407,7 @@ describe('createMockServer: стена и поля поста', () => {
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
 
-  it.each([
-    ['attachmentIds', { attachmentIds: ['file-1'] }],
-    ['poll', { poll: { question: 'Да?', options: [{ text: 'Да' }, { text: 'Нет' }] } }],
-  ])('отклоняет неподдерживаемое поле %s', async (_field, extra) => {
+  it('отклоняет опрос при создании поста', async () => {
     const server = makeWallServer();
     const bob = new ItdClient(server.clientOptions({ as: 'bob' }));
 
@@ -418,7 +415,10 @@ describe('createMockServer: стена и поля поста', () => {
       bob.request({
         method: HttpMethod.Post,
         path: '/api/posts',
-        body: { content: 'x', ...extra },
+        body: {
+          content: 'x',
+          poll: { question: 'Да?', options: [{ text: 'Да' }, { text: 'Нет' }] },
+        },
       }),
     ).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
     expect(server.snapshot().posts).toEqual([]);

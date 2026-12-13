@@ -97,6 +97,7 @@ export class PostService {
       authorId: author.profile.id,
       content: input.content,
       spans: input.spans,
+      attachments: input.attachments ?? [],
       originalPostId: null,
       wallRecipientId: this.#wallRecipient(author, input.wallRecipientId),
     });
@@ -142,6 +143,7 @@ export class PostService {
       authorId: user.profile.id,
       content,
       spans: [],
+      attachments: [],
       originalPostId: parent.id,
       wallRecipientId: null,
     });

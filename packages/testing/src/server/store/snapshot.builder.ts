@@ -19,6 +19,18 @@ export function createSnapshot(store: MockStore, users: UserPresenter): MockServ
       likedBy: [...comment.likedBy].sort(),
     })),
     notifications: store.notifications.map((notification) => ({ ...notification })),
+    chats: [...store.chats.byId.values()].map(({ id, participants, messages }) => ({
+      id,
+      participants,
+      messages: messages.map(
+        ({ reactionOperations, hiddenFor, reactions, reactionVersion, ...message }) => ({
+          ...message,
+          hiddenFor: hiddenFor ? [...hiddenFor] : [],
+          reactions: reactions ? Object.fromEntries(reactions) : {},
+          reactionVersion: String(reactionVersion),
+        }),
+      ),
+    })),
     shopProducts: [...store.shopProducts.values()],
     shopOrders: [...store.shopOrders.values()],
   });

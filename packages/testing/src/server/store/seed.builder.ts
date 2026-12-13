@@ -7,6 +7,8 @@ import type { PostRecord } from '../posts/posts.types.js';
 import type { MockPostSeed, MockServerSeed } from '../server.types.js';
 import type { UserRecord } from '../users/users.types.js';
 import { isImageAvatar, isUsernameFormatValid, usernameKey } from '../users/users.utils.js';
+import { buildChats } from './chats.builder.js';
+import { seedTime } from './seed.utils.js';
 import type { MockStoreContents } from './store.types.js';
 
 function at<T>(values: readonly T[], index: number): T {
@@ -23,16 +25,6 @@ function requireUnique(ids: readonly string[], kind: string): void {
     if (seen.has(id)) throw new MockServerSeedError(`Повторяется ${kind} ${id}`);
     seen.add(id);
   }
-}
-
-/** Дата из seed в ISO-8601 UTC, как у записей, созданных сервером; без даты — текущее время. */
-function seedTime(value: string | undefined, owner: string, now: () => string): string {
-  if (value === undefined) return now();
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) {
-    throw new MockServerSeedError(`${owner}: некорректная дата createdAt ${value}`);
-  }
-  return new Date(time).toISOString();
 }
 
 /** Цепочка репостов не может замыкаться на себя. */
@@ -221,6 +213,7 @@ export function buildStoreContents(
       authorId: item.authorId,
       content: item.content ?? '',
       spans: structuredClone([...(item.spans ?? [])]),
+      attachments: structuredClone([...(item.attachments ?? [])]),
       originalPostId: item.originalPostId ?? null,
       wallRecipientId:
         item.wallRecipientId === item.authorId ? null : (item.wallRecipientId ?? null),
@@ -238,6 +231,7 @@ export function buildStoreContents(
       authorId: item.authorId,
       parentCommentId: item.parentCommentId ?? null,
       replyToUserId: item.replyToUserId,
+      attachments: structuredClone([...(item.attachments ?? [])]),
       content: item.content ?? '',
       createdAt: seedTime(item.createdAt, `Комментарий ${id}`, now),
       editedAt: null,
@@ -270,6 +264,7 @@ export function buildStoreContents(
     posts,
     comments,
     notifications,
+    ...buildChats(seed?.chats ?? [], knownUsers, now),
     shopProducts,
     shopOrders,
     postSequence: postIds.length + 1,

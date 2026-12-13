@@ -57,6 +57,7 @@ export class CommentPresenter {
       id: comment.id,
       content: comment.content,
       author: this.#userPresenter.author(author),
+      attachments: structuredClone(comment.attachments),
       likesCount: comment.likedBy.size,
       repliesCount: this.#comments.activeReplyCount(comment),
       isLiked: comment.likedBy.has(viewer.profile.id),

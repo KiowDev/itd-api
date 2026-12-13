@@ -53,20 +53,22 @@ export function createMockFetch(options: CreateMockFetchOptions = {}): MockFetch
 
   const mockFetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
+    const method = request.method.toUpperCase();
+    const url = new URL(request.url);
     let selected: RegisteredRoute | undefined;
     let params: Readonly<Record<string, string>> = {};
 
     for (const candidate of routes) {
       const available = candidate.calls < candidate.responders.length || candidate.repeat;
       if (!available) continue;
-      const match = matchRoute(candidate.compiled, request);
+      const match = matchRoute(candidate.compiled, method, url.pathname);
       if (!match) continue;
       selected = candidate;
       params = match.params;
       break;
     }
 
-    const parsed = await readMockRequest(request, params);
+    const parsed = await readMockRequest(request, url, params);
     const recorded = recordRequest(parsed, ++sequence, clock.now());
     requests.push(recorded);
 

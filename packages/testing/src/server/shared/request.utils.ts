@@ -22,6 +22,15 @@ export function stringField(body: Record<string, unknown>, key: string): string 
   return value;
 }
 
+/** Сохраняет порядок вложений. Пустой массив при правке снимает все вложения. */
+export function attachmentIds(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every((id) => typeof id === 'string' && id.trim())) {
+    throw MockDomainError.validation('Ожидается список ID вложений');
+  }
+  return value;
+}
+
 function isSpan(value: unknown): value is Span {
   if (typeof value !== 'object' || value === null) return false;
   const { type, offset, length } = value as Record<string, unknown>;

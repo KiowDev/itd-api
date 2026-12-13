@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createMockServer, HttpMethod } from '../../src/index.js';
-import { ALICE, BOB } from './test-server.utils.js';
+import { ALICE, BOB, CAROL } from './test-server.utils.js';
+
+const MESSENGER = '/api/v1/messenger';
+const CHATS = `${MESSENGER}/chats`;
+const CHAT = `${CHATS}/dialog`;
+const MESSAGES = `${CHAT}/messages`;
+const UPLOAD = `${MESSENGER}/media/upload`;
+const form = new FormData();
+form.set('file', new Blob(['x'], { type: 'image/png' }), 'photo.png');
 
 const ORDER = {
   items: [{ productId: 'hoodie', size: 'M', color: null, qty: 1 }],
@@ -61,6 +69,43 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
   [HttpMethod.Post, '/api/notifications/notification-1/read'],
   [HttpMethod.Post, '/api/notifications/read-batch', { ids: ['notification-1'] }],
   [HttpMethod.Post, '/api/notifications/read-all'],
+  [HttpMethod.Post, '/api/files/upload', form],
+  [HttpMethod.Delete, '/api/files/mock-file-1'],
+  [HttpMethod.Post, `${UPLOAD}/init`, { mime: 'image/png', size: 1, totalParts: 1 }],
+  [
+    HttpMethod.Put,
+    `${UPLOAD}/upload-1/part/0`,
+    new Blob(['x'], { type: 'application/octet-stream' }),
+  ],
+  [HttpMethod.Post, `${UPLOAD}/upload-1/finalize`, { filename: 'photo.png' }],
+  [HttpMethod.Get, CHATS],
+  [HttpMethod.Get, `${CHATS}/unread`],
+  [HttpMethod.Get, CHAT],
+  [HttpMethod.Post, `${CHATS}/dm`, { target_user_id: BOB }],
+  [HttpMethod.Post, `${MESSENGER}/users/${BOB}/messages`, { text: 'Привет' }],
+  [HttpMethod.Post, MESSAGES, { text: 'Сообщение', attachments: ['mock-file-2'] }],
+  [HttpMethod.Post, `${CHAT}/file-links`, { file_ids: ['mock-file-2'] }],
+  [HttpMethod.Get, MESSAGES],
+  [HttpMethod.Get, `${MESSAGES}/around/first`],
+  [HttpMethod.Patch, `${MESSAGES}/first`, { text: 'Правка' }],
+  [HttpMethod.Post, `${MESSAGES}/forward`, { source_chat_id: 'source', message_ids: ['original'] }],
+  [HttpMethod.Get, `${MESSENGER}/reactions/available`],
+  [HttpMethod.Get, `${MESSAGES}/first/reactions`],
+  [
+    HttpMethod.Put,
+    `${MESSAGES}/first/reactions`,
+    { reactions: [], expected_version: '0', operation_id: 'op' },
+  ],
+  [HttpMethod.Patch, `${CHAT}/pin`, { is_pinned: true }],
+  [HttpMethod.Patch, `${CHAT}/mute`, { is_muted: true }],
+  [HttpMethod.Patch, `${CHAT}/unread`, { unread: true }],
+  [HttpMethod.Post, `${CHAT}/accept`],
+  [HttpMethod.Post, `${CHAT}/read`, { last_read_message: 'first' }],
+  [HttpMethod.Post, `${MESSAGES}/delete-for-me`, { message_ids: ['second'] }],
+  [HttpMethod.Post, `${MESSAGES}/delete-for-all`, { message_ids: ['first'] }],
+  [HttpMethod.Post, `${CHAT}/clear-history`],
+  [HttpMethod.Post, `${CHAT}/clear-history-all`],
+  [HttpMethod.Post, `${CHAT}/delete`, { for_everyone: true }],
   [HttpMethod.Get, '/api/v1/shop/products'],
   [HttpMethod.Get, '/api/v1/shop/products/hoodie'],
   [HttpMethod.Get, '/api/v1/shop/delivery/countries'],
@@ -84,6 +129,7 @@ const UNSUPPORTED: ReadonlyArray<readonly [string, string]> = [
   [HttpMethod.Post, '/api/users/bob/block'],
   [HttpMethod.Get, '/api/users/me/privacy'],
   [HttpMethod.Get, '/api/notifications/settings'],
+  [HttpMethod.Get, `${MESSENGER}/updates`],
 ];
 
 function makeContractServer() {
@@ -92,6 +138,39 @@ function makeContractServer() {
       users: [
         { id: ALICE, username: 'alice' },
         { id: BOB, username: 'bob' },
+        { id: CAROL, username: 'carol' },
+      ],
+      chats: [
+        {
+          id: 'dialog',
+          participants: [{ userId: ALICE, isRequest: true }, { userId: BOB }],
+          messages: [
+            { id: 'first', senderId: ALICE, text: 'Первое' },
+            { id: 'second', senderId: BOB, text: 'Второе' },
+          ],
+        },
+        {
+          id: 'source',
+          participants: [{ userId: ALICE }, { userId: CAROL }],
+          messages: [{ id: 'original', senderId: CAROL, text: 'Для пересылки' }],
+        },
+      ],
+      shopProducts: [
+        {
+          id: 'hoodie',
+          title: 'Худи',
+          category: 'apparel',
+          price: 4000,
+          images: [],
+          sizes: ['M'],
+          colors: [],
+          description: '',
+          specs: [],
+          status: 'available',
+          stockLeft: 10,
+          saleEndsAt: null,
+          preorderShipsAt: null,
+        },
       ],
       posts: [
         { id: 'post-1', authorId: BOB },
@@ -105,25 +184,27 @@ function makeContractServer() {
     },
   });
   const options = server.clientOptions({ as: 'alice' });
-  const send = (method: string, path: string, body?: unknown) =>
-    server.fetch(`${options.baseUrl}${path}`, {
+  const send = (method: string, path: string, body?: unknown) => {
+    const raw = body instanceof FormData || body instanceof Blob;
+    return server.fetch(`${options.baseUrl}${path}`, {
       method,
       headers: {
         authorization: `Bearer ${String(options.auth)}`,
-        'content-type': 'application/json',
+        ...(!raw && { 'content-type': 'application/json' }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body) }),
     });
+  };
   return { server, send };
 }
 
 describe('createMockServer: контракт маршрутов', () => {
-  it('обслуживает каждый встроенный маршрут без 501', async () => {
+  it('возвращает 2xx для каждого встроенного маршрута с корректными данными', async () => {
     const { server, send } = makeContractServer();
 
     for (const [method, path, body] of SUPPORTED) {
       const response = await send(method, path, body);
-      expect.soft(response.status, `${method} ${path}`).not.toBe(501);
+      expect.soft(response.ok, `${method} ${path} → ${response.status}`).toBe(true);
     }
     expect(server.unsupportedRequests).toEqual([]);
   });

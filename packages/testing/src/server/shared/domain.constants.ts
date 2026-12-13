@@ -1,6 +1,7 @@
 /** Коды ошибок mock-server, которых нет в `ItdErrorCode`. @internal */
 export const MockErrorCode = Object.freeze({
   Forbidden: 'FORBIDDEN',
+  ReactionConflict: 'REACTION_VERSION_CONFLICT',
   CannotFollowSelf: 'CANNOT_FOLLOW_SELF',
   InvalidCode: 'INVALID_CODE',
   OrderNotFound: 'ORDER_NOT_FOUND',

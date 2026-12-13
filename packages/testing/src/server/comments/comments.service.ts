@@ -1,4 +1,4 @@
-import { NotificationType } from 'itd-api';
+import { type Attachment, NotificationType } from 'itd-api';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { PostService } from '../posts/posts.service.js';
 import type { PostRecord } from '../posts/posts.types.js';
@@ -68,13 +68,20 @@ export class CommentService {
     return comment;
   }
 
-  create(post: PostRecord, author: UserRecord, content: string): CommentRecord {
+  /** Создаёт комментарий с вложениями и уведомляет автора поста. */
+  create(
+    post: PostRecord,
+    author: UserRecord,
+    content: string,
+    attachments: Attachment[] = [],
+  ): CommentRecord {
     const comment = this.#insert({
       postId: post.id,
       authorId: author.profile.id,
       parentCommentId: null,
       replyToUserId: undefined,
       content,
+      attachments,
     });
     this.#notifications.notify({
       recipientId: post.authorId,
@@ -96,6 +103,7 @@ export class CommentService {
     author: UserRecord,
     content: string,
     replyToUserId: string = parent.authorId,
+    attachments: Attachment[] = [],
   ): CommentRecord {
     if (!this.#users.isActive(replyToUserId)) throw MockDomainError.notFound('User not found');
     const reply = this.#insert({
@@ -104,6 +112,7 @@ export class CommentService {
       parentCommentId: parent.parentCommentId ?? parent.id,
       replyToUserId,
       content,
+      attachments,
     });
     this.#notifications.notify({
       recipientId: replyToUserId,

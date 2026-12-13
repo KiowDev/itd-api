@@ -65,6 +65,14 @@ export type {
   MockOperations,
   RecordedOperation,
 } from './operations/mock-operations.types.js';
+export type {
+  MockChatMessageSeed,
+  MockChatMessageSnapshot,
+  MockChatParticipantSeed,
+  MockChatParticipantSnapshot,
+  MockChatSeed,
+  MockChatSnapshot,
+} from './server/chats/chats.types.js';
 export {
   type CreateMockServerOptions,
   createMockServer,
