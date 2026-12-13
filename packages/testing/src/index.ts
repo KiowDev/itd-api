@@ -34,6 +34,8 @@ export {
   authorFixture,
   chatMessageFixture,
   chatSummaryFixture,
+  chatUpdateFixture,
+  chatUpdatesPageFixture,
   commentFixture,
   notificationFixture,
   originalPostFixture,

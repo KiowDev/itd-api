@@ -188,18 +188,20 @@ export interface MockServer {
   readonly fetch: typeof fetch;
   readonly requests: readonly RecordedRequest[];
   readonly unsupportedRequests: readonly RecordedRequest[];
+  /** Настройки клиента с HTTP и WebSocket в памяти, тестовым токеном и часами сервера. */
   clientOptions(options: MockServerClientOptions): ItdClientOptions;
   snapshot(): MockServerSnapshot;
   /**
-   * Возвращает исходные или новые данные и очищает журнал запросов. Транспорты
-   * {@link MockServer.notificationEvents} после сброса уведомлений не получают — их создают
-   * заново.
+   * Возвращает исходные или новые данные и очищает журналы запросов и событий.
+   * Для новых подключений заново вызовите `notificationEvents()` или `clientOptions()`.
    */
   reset(seed?: MockServerSeed): void;
   failNext(method: string, path: string, responder: Response | Error | MockHandler): void;
   /** Устанавливает обработчик перед встроенными маршрутами и возвращает функцию снятия. */
   override(method: string, path: string, handler: MockHandler): () => void;
   notificationEvents(options: MockServerClientOptions): MockEventTransport;
+  /** Обрывает все WebSocket-соединения пользователя. SDK переподключается по часам сервера. */
+  dropChatConnections(options: MockServerClientOptions): void;
   assertNoUnsupportedRequests(): void;
   clearRequests(): void;
 }

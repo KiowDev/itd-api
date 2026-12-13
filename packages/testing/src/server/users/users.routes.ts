@@ -61,6 +61,7 @@ export function registerUserRoutes({
     '/api/users/me',
     requireAuth((_request, user) => {
       users.deactivate(user);
+      services.chats.events.drop(user.profile.id);
       return emptyResponse();
     }),
   );

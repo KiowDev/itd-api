@@ -1,8 +1,9 @@
-import type {
-  ChatReaction,
-  ChatTextEntity,
-  ForwardChatMessagesInput,
-  SetChatReactionsInput,
+import {
+  ChatActionType,
+  type ChatReaction,
+  type ChatTextEntity,
+  type ForwardChatMessagesInput,
+  type SetChatReactionsInput,
 } from 'itd-api';
 import type { FileService } from '../files/files.service.js';
 import { MockDomainError } from '../shared/domain.errors.js';
@@ -69,15 +70,15 @@ export function messageInput(body: Body, files: FileService): NewMessage {
   return input;
 }
 
-/** Непустой список ID для удаления или пересылки в порядке запроса. */
-export function messageIds(body: Body): string[] {
-  const ids = body.message_ids;
+/** Непустой список идентификаторов в порядке запроса. */
+export function requiredIds(body: Body, key: string): string[] {
+  const ids = body[key];
   if (
     !Array.isArray(ids) ||
     !ids.length ||
     !ids.every((id) => typeof id === 'string' && id.trim())
   ) {
-    throw MockDomainError.validation('message_ids: ожидается непустой список ID');
+    throw MockDomainError.validation(`${key}: ожидается непустой список ID`);
   }
   return ids;
 }
@@ -85,7 +86,7 @@ export function messageIds(body: Body): string[] {
 /** Сопоставляет исходным сообщениям клиентские ID их копий. */
 export function forwardInput(body: Body): ForwardChatMessagesInput {
   const sourceChatId = requiredField(body, 'source_chat_id');
-  const ids = messageIds(body);
+  const ids = requiredIds(body, 'message_ids');
   const clients = body.client_message_ids;
   if (clients === undefined) return { sourceChatId, messageIds: ids };
   if (!isRecord(clients)) throw MockDomainError.validation('client_message_ids: ожидается объект');
@@ -114,4 +115,22 @@ export function reactionInput(body: Body): SetChatReactionsInput {
     expectedVersion: requiredField(body, 'expected_version'),
     operationId: requiredField(body, 'operation_id'),
   };
+}
+
+/** Доля загрузки допустима только для действий передачи файла. */
+export function chatAction(body: Body) {
+  const action = Object.values(ChatActionType).find((type) => type === body.type);
+  if (!action) throw MockDomainError.validation('Неизвестное действие пользователя');
+  const { progress } = body;
+  if (
+    progress !== undefined &&
+    (!action.startsWith('upload_') ||
+      typeof progress !== 'number' ||
+      !Number.isFinite(progress) ||
+      progress < 0 ||
+      progress > 1)
+  ) {
+    throw MockDomainError.validation('Для загрузки ожидается progress от 0 до 1');
+  }
+  return { action, progress };
 }

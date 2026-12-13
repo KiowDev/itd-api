@@ -18,7 +18,6 @@ import type { CreateMockServerOptions, MockServer, MockServerSeed } from './serv
 import { MockErrorCode } from './shared/domain.constants.js';
 import { createRouteContext } from './shared/route.context.js';
 import type { RegisteredHandler } from './shared/route.types.js';
-import { TokenAuthenticator } from './shared/token.authenticator.js';
 import { registerShopRoutes } from './shop/shop.routes.js';
 import { registerUserRoutes } from './users/users.routes.js';
 
@@ -57,7 +56,7 @@ export function createMockServer(options: CreateMockServerOptions = {}): MockSer
     {
       services: runtime.services,
       presenters: runtime.presenters,
-      auth: new TokenAuthenticator(runtime.services.users),
+      auth: runtime.auth,
     },
     routes,
   );
@@ -134,6 +133,9 @@ export function createMockServer(options: CreateMockServerOptions = {}): MockSer
       return {
         baseUrl,
         fetch: fetchImpl,
+        events: {
+          chats: { webSocketImpl: runtime.services.chats.events.webSocketImpl, jitter: 0 },
+        },
         auth: accessTokenFixture({
           userId: user.profile.id,
           issuedAt: Math.floor(clock.now() / 1000),
@@ -171,6 +173,9 @@ export function createMockServer(options: CreateMockServerOptions = {}): MockSer
     notificationEvents({ as }) {
       const user = requireUser(as);
       return runtime.delivery.connect(user);
+    },
+    dropChatConnections({ as }) {
+      runtime.services.chats.events.drop(requireUser(as).profile.id);
     },
     assertNoUnsupportedRequests() {
       if (unsupportedRequests.length > 0) {

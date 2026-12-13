@@ -16,13 +16,14 @@ import {
 } from './chats.presenter.js';
 import { REACTION_CATALOG } from './chats.reactions.js';
 import {
+  chatAction,
   content,
   flag,
   forwardInput,
-  messageIds,
   messageInput,
   reactionInput,
   requiredField,
+  requiredIds,
 } from './chats.request.js';
 import type { ChatView } from './chats.types.js';
 import { chatActivity, requireMessage } from './chats.utils.js';
@@ -36,6 +37,7 @@ const REACTIONS = `${MESSAGES}/:messageId/reactions`;
 /** Маршруты мессенджера возвращают JSON без обёртки data. */
 export function registerChatRoutes({ services, requireAuth, route }: MockRouteContext): void {
   const { chats, files } = services;
+  const { events } = chats;
   const inChat = (handler: (view: ChatView, request: MockRequest) => Response) =>
     requireAuth((request, user) =>
       handler(chats.require(request.params.chatId ?? '', user.profile.id), request),
@@ -53,7 +55,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
       return jsonResponse({
         chats: page.map((item) => chatSummary(item.view, item)),
         next_before: nextBefore,
-        event_seq: chats.sequence(profile.id),
+        event_seq: events.sequence(profile.id),
       });
     }),
   );
@@ -67,8 +69,44 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
       return jsonResponse({
         total,
         chats_with_unread: chatsWithUnread,
-        event_seq: chats.sequence(profile.id),
+        event_seq: events.sequence(profile.id),
       });
+    }),
+  );
+
+  route(
+    HttpMethod.Get,
+    `${MESSENGER}/updates`,
+    requireAuth(({ query }, { profile }) => {
+      const since = Number(query.get('since'));
+      if (!Number.isSafeInteger(since) || since < 0) {
+        throw MockDomainError.validation('since должен быть целым неотрицательным числом');
+      }
+      return jsonResponse(events.updates(profile.id, since, positiveInt(query.get('limit'), 100)));
+    }),
+  );
+  route(
+    HttpMethod.Get,
+    `${MESSENGER}/presence/:userId`,
+    requireAuth(({ params }) => jsonResponse({ online: events.online(params.userId ?? '') })),
+  );
+  route(
+    HttpMethod.Post,
+    `${MESSENGER}/presence`,
+    requireAuth((request) => {
+      const ids = requiredIds(objectBody(request), 'user_ids');
+      return jsonResponse({
+        presence: Object.fromEntries(ids.map((id) => [id, events.online(id)])),
+      });
+    }),
+  );
+  route(
+    HttpMethod.Post,
+    `${CHAT}/action`,
+    inChat((view, request) => {
+      const { action, progress } = chatAction(objectBody(request));
+      events.action(view, action, progress);
+      return emptyResponse();
     }),
   );
 
@@ -103,7 +141,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
     MESSAGES,
     inChat((view, { query }) => {
       const page = historyBefore(view, query.get('before'), positiveInt(query.get('limit'), 50));
-      return jsonResponse(chatHistory(view, page));
+      return jsonResponse(chatHistory(view, page, events.sequence(view.self.userId)));
     }),
   );
   route(
@@ -111,7 +149,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
     `${MESSAGES}/around/:messageId`,
     inChat((view, { query, params }) => {
       const page = historyAround(view, params.messageId ?? '', positiveInt(query.get('limit'), 40));
-      return jsonResponse(chatHistory(view, page));
+      return jsonResponse(chatHistory(view, page, events.sequence(view.self.userId)));
     }),
   );
 
@@ -120,7 +158,9 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
     MESSAGES,
     inChat((view, request) => {
       const sent = chats.send(view, messageInput(objectBody(request), files));
-      return jsonResponse(sentMessage(sent), { status: 201 });
+      return jsonResponse(sentMessage(sent, events.sequence(view.self.userId)), {
+        status: 201,
+      });
     }),
   );
   route(
@@ -131,7 +171,10 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
       if (input.replyToId) throw MockDomainError.validation('Для ответа укажите ID чата');
       const { view } = chats.open(profile.id, request.params.userId ?? '');
       const sent = chats.send(view, input);
-      return jsonResponse({ ...sentMessage(sent), chat_id: view.chat.id }, { status: 201 });
+      return jsonResponse(
+        { ...sentMessage(sent, events.sequence(profile.id)), chat_id: view.chat.id },
+        { status: 201 },
+      );
     }),
   );
   route(
@@ -143,7 +186,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
         request.params.messageId ?? '',
         content(objectBody(request), files),
       );
-      return jsonResponse(editedMessage(message));
+      return jsonResponse(editedMessage(message, events.sequence(view.self.userId)));
     }),
   );
   route(
@@ -163,7 +206,9 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
       HttpMethod.Post,
       `${MESSAGES}/delete-for-${scope}`,
       inChat((view, request) =>
-        jsonResponse(chats.deleteMessages(view, messageIds(objectBody(request)), everyone)),
+        jsonResponse(
+          chats.deleteMessages(view, requiredIds(objectBody(request), 'message_ids'), everyone),
+        ),
       ),
     );
     route(
@@ -171,7 +216,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
       `${CHAT}/clear-history${everyone ? '-all' : ''}`,
       inChat((view) => {
         chats.clear(view, everyone);
-        return jsonResponse({ event_seq: chats.sequence(view.self.userId) });
+        return jsonResponse({ event_seq: events.sequence(view.self.userId) });
       }),
     );
   }
@@ -180,7 +225,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
     `${CHAT}/delete`,
     inChat((view, request) => {
       chats.clear(view, flag(objectBody(request), 'for_everyone'), true);
-      return jsonResponse({ event_seq: chats.sequence(view.self.userId) });
+      return jsonResponse({ event_seq: events.sequence(view.self.userId) });
     }),
   );
 
@@ -192,6 +237,7 @@ export function registerChatRoutes({ services, requireAuth, route }: MockRouteCo
       return jsonResponse({
         last_read_message: view.self.readMessageId,
         remaining_unread: chatActivity(view).unread,
+        event_seq: events.sequence(view.self.userId),
       });
     }),
   );

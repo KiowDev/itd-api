@@ -2,6 +2,8 @@ import type { ChatFileLink, ForwardChatMessagesInput, SetChatReactionsInput } fr
 import { MockDomainError } from '../shared/domain.errors.js';
 import type { MockStore } from '../store/mock.store.js';
 import type { UserService } from '../users/users.service.js';
+import type { ChatDelivery } from './chats.delivery.js';
+import type { ChatMutation } from './chats.events.js';
 import { replaceReactions } from './chats.reactions.js';
 import type {
   ChatMessageRecord,
@@ -18,6 +20,7 @@ import {
   chatActivity,
   clientKey,
   createChat,
+  hideMessage,
   requireContent,
   requireMessage,
   visibleMessage,
@@ -34,26 +37,29 @@ function viewOf(chat: ChatRecord, userId: string): ChatView | undefined {
   return undefined;
 }
 
+/** Тот же диалог с настройками и видимостью собеседника. */
+function otherView({ chat, self, other }: ChatView): ChatView {
+  return { chat, self: other, other: self };
+}
+
 /** Личные диалоги и права участников. @internal */
 export class ChatService {
   readonly #store: MockStore;
   readonly #users: UserService;
 
-  constructor(store: MockStore, users: UserService) {
+  /** Журнал и доставка изменений участникам диалогов. */
+  readonly events: ChatDelivery;
+
+  constructor(store: MockStore, users: UserService, events: ChatDelivery) {
     this.#store = store;
     this.#users = users;
+    this.events = events;
   }
 
-  /** Номер последнего изменения чатов пользователя с момента загрузки seed. */
-  sequence(userId: string): number {
-    return this.#store.chatSequences.get(userId) ?? 0;
-  }
-
-  /** Учитывает личные изменения только у их инициатора. */
-  #changed(view: ChatView, everyone = true): void {
-    for (const { userId } of everyone ? view.chat.participants : [view.self]) {
-      this.#store.chatSequences.set(userId, this.sequence(userId) + 1);
-    }
+  /** Для общего изменения каждый участник получает собственное представление диалога. */
+  #changed(view: ChatView, change: ChatMutation): void {
+    this.events.publish(view, change);
+    this.events.publish(otherView(view), change);
   }
 
   /** Скрывает диалог от посторонних и от участника, удалившего его у себя. */
@@ -72,14 +78,14 @@ export class ChatService {
     if (view) {
       if (view.self.deleted) {
         view.self.deleted = false;
-        this.#changed(view, false);
+        this.events.publish(view, { type: 'chat_created' });
       }
       return { view, created: false };
     }
     const chat = createChat(this.#store.nextChatId(), [{ userId }, { userId: targetId }]);
     this.#store.chats.save(chat);
     const created = this.require(chat.id, userId);
-    this.#changed(created);
+    this.#changed(created, { type: 'chat_created' });
     return { view: created, created: true };
   }
 
@@ -130,7 +136,7 @@ export class ChatService {
   setSetting(view: ChatView, key: keyof Settings, value: boolean): void {
     if (view.self[key] === value) return;
     view.self[key] = value;
-    this.#changed(view, false);
+    this.events.publish(view, { type: 'chat_settings' });
   }
 
   /** Ссылки выдаются только для вложений, видимых участнику в этом чате. */
@@ -149,7 +155,10 @@ export class ChatService {
 
   /** Позиция чтения может двигаться только вперёд, даже после удаления сообщения. */
   markRead(view: ChatView, id: string): void {
-    if (advanceReadPosition(view, id)) this.#changed(view);
+    const previous = view.self.readMessageId;
+    if (!advanceReadPosition(view, id)) return;
+    if (previous === id) this.events.publish(view, { type: 'chat_settings' });
+    else this.#changed(view, { type: 'messages_read', userId: view.self.userId, messageId: id });
   }
 
   /** Повтор с тем же клиентским ID от одного отправителя возвращает прежнее сообщение. */
@@ -170,7 +179,7 @@ export class ChatService {
     message.forwardedFrom = forwardedFrom;
     other.deleted = false;
     this.#store.chats.save(chat);
-    this.#changed(view);
+    this.#changed(view, { type: 'new_message', message });
     return { message, replayed: false };
   }
 
@@ -185,7 +194,7 @@ export class ChatService {
     if (message.attachments.length) view.chat.withAttachments.add(message);
     else view.chat.withAttachments.delete(message);
     message.editedAt = this.#store.now();
-    this.#changed(view);
+    this.#changed(view, { type: 'message_edited', message });
     return message;
   }
 
@@ -218,29 +227,30 @@ export class ChatService {
 
   /** Скрывает доступные сообщения и возвращает неизвестные или уже скрытые ID в `failed`. */
   deleteMessages(view: ChatView, ids: readonly string[], everyone: boolean) {
+    const other = otherView(view);
     const ok: string[] = [];
+    const otherIds: string[] = [];
     const failed: string[] = [];
     for (const id of ids) {
-      const message = visibleMessage(view, id);
-      if (!message) {
+      if (!hideMessage(view, id)) {
         failed.push(id);
         continue;
       }
-      message.hiddenFor ??= new Set();
-      message.hiddenFor.add(view.self.userId);
-      if (everyone) message.hiddenFor.add(view.other.userId);
+      if (everyone && hideMessage(other, id)) otherIds.push(id);
       ok.push(id);
     }
     if (ok.length) {
-      if (everyone) view.chat.activity.clear();
-      else view.chat.activity.delete(view.self.userId);
-      this.#changed(view, everyone);
+      this.events.publish(view, { type: 'messages_deleted', messageIds: ok });
+    }
+    if (otherIds.length) {
+      this.events.publish(other, { type: 'messages_deleted', messageIds: otherIds });
     }
     return { ok, failed };
   }
 
   /** Удаление чата дополнительно скрывает его из списка до следующей переписки. */
   clear(view: ChatView, everyone: boolean, remove = false): void {
+    const notifyOther = everyone && !view.other.deleted;
     for (const member of everyone ? view.chat.participants : [view.self]) {
       for (const message of view.chat.messages) {
         message.hiddenFor ??= new Set();
@@ -254,13 +264,17 @@ export class ChatService {
     if (view.chat.participants.every((member) => member.deleted)) {
       this.#store.chats.remove(view.chat);
     }
-    this.#changed(view, everyone);
+    const change: ChatMutation = { type: remove ? 'chat_deleted' : 'history_cleared' };
+    if (notifyOther) this.#changed(view, change);
+    else this.events.publish(view, change);
   }
 
   /** Заменяет выбор участника при совпадении версии реакций. */
   setReactions(view: ChatView, id: string, input: SetChatReactionsInput): ChatMessageRecord {
     const message = requireMessage(view, id);
-    if (replaceReactions(message, view.self.userId, input)) this.#changed(view);
+    if (replaceReactions(message, view.self.userId, input)) {
+      this.#changed(view, { type: 'message_reactions', message });
+    }
     return message;
   }
 }

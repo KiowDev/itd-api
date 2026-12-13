@@ -54,7 +54,7 @@ export function messageReactions(message: ChatMessageRecord, userId: string) {
 }
 
 /** Скрытая цитата не должна выдавать текст удалённого сообщения. */
-function historyMessage(view: ChatView, message: ChatMessageRecord) {
+export function historyMessage(view: ChatView, message: ChatMessageRecord) {
   const reply = message.replyToId && visibleMessage(view, message.replyToId);
   return {
     ...messageReactions(message, view.self.userId),
@@ -73,7 +73,7 @@ function historyMessage(view: ChatView, message: ChatMessageRecord) {
 }
 
 /** Формирует страницу истории с позициями чтения обоих участников. */
-export function chatHistory(view: ChatView, page: HistoryPage) {
+export function chatHistory(view: ChatView, page: HistoryPage, eventSeq: number) {
   const cursors = Object.fromEntries(
     view.chat.participants
       .filter((member) => member.readMessageId)
@@ -81,6 +81,7 @@ export function chatHistory(view: ChatView, page: HistoryPage) {
   );
   return {
     messages: page.items.map((message) => historyMessage(view, message)),
+    event_seq: eventSeq,
     read_cursors: cursors,
     my_last_read: cursors[view.self.userId] ?? null,
     has_older: page.hasOlder,
@@ -90,20 +91,24 @@ export function chatHistory(view: ChatView, page: HistoryPage) {
 }
 
 /** При повторной отправке возвращает исходные ID и время с признаком `replayed`. */
-export function sentMessage({ message, replayed }: ReturnType<ChatService['send']>) {
+export function sentMessage(
+  { message, replayed }: ReturnType<ChatService['send']>,
+  eventSeq: number,
+) {
   return {
     message_id: message.id,
     created_at: message.createdAt,
     client_message_id: message.clientMessageId,
     attachments: message.attachments,
-    ...(replayed && { replayed }),
+    ...(replayed ? { replayed } : { event_seq: eventSeq }),
   };
 }
 
 /** Результат правки с актуальной разметкой и вложениями сообщения. */
-export function editedMessage(message: ChatMessageRecord) {
+export function editedMessage(message: ChatMessageRecord, eventSeq: number) {
   return {
     message_id: message.id,
+    event_seq: eventSeq,
     edited_at: message.editedAt,
     entities: entitiesOf(message),
     attachments: message.attachments,

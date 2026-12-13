@@ -80,6 +80,10 @@ const SUPPORTED: ReadonlyArray<readonly [string, string, unknown?]> = [
   [HttpMethod.Post, `${UPLOAD}/upload-1/finalize`, { filename: 'photo.png' }],
   [HttpMethod.Get, CHATS],
   [HttpMethod.Get, `${CHATS}/unread`],
+  [HttpMethod.Get, `${MESSENGER}/updates?since=0&limit=2`],
+  [HttpMethod.Get, `${MESSENGER}/presence/${BOB}`],
+  [HttpMethod.Post, `${MESSENGER}/presence`, { user_ids: [BOB, CAROL] }],
+  [HttpMethod.Post, `${CHAT}/action`, { type: 'typing' }],
   [HttpMethod.Get, CHAT],
   [HttpMethod.Post, `${CHATS}/dm`, { target_user_id: BOB }],
   [HttpMethod.Post, `${MESSENGER}/users/${BOB}/messages`, { text: 'Привет' }],
@@ -129,7 +133,7 @@ const UNSUPPORTED: ReadonlyArray<readonly [string, string]> = [
   [HttpMethod.Post, '/api/users/bob/block'],
   [HttpMethod.Get, '/api/users/me/privacy'],
   [HttpMethod.Get, '/api/notifications/settings'],
-  [HttpMethod.Get, `${MESSENGER}/updates`],
+  [HttpMethod.Get, `${CHAT}/media`],
 ];
 
 function makeContractServer() {

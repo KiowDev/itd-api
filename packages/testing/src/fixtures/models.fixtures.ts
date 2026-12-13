@@ -1,7 +1,11 @@
 import {
   type Author,
+  ChatActionType,
   type ChatMessage,
   type ChatSummary,
+  type ChatUpdate,
+  type ChatUpdatesPage,
+  ChatUpdateType,
   type Comment,
   LastSeenUnit,
   LikesVisibility,
@@ -192,6 +196,41 @@ export function chatMessageFixture(input: Partial<ChatMessage> = {}): ChatMessag
     senderId: FIXTURE_USER_ID,
     createdAt: FIXTURE_TIME,
     text: 'Тестовое сообщение',
+    ...input,
+  };
+}
+
+/** Обновление канала. По умолчанию содержит одно входящее сообщение. */
+export function chatUpdateFixture(input: Partial<ChatUpdate> = {}): ChatUpdate {
+  const type = input.type ?? ChatUpdateType.NewMessage;
+  if (type === ChatUpdateType.Presence) {
+    return { type, userId: FIXTURE_USER_ID, online: true, ...input };
+  }
+  if (type === ChatUpdateType.Typing) {
+    return {
+      type,
+      chatId: 'chat-1',
+      userId: FIXTURE_USER_ID,
+      action: ChatActionType.Typing,
+      ...input,
+    };
+  }
+  const update = { type, chatId: 'chat-1', eventSeq: 1, ...input };
+  if (type !== ChatUpdateType.NewMessage) return update;
+  const message =
+    input.message ?? chatMessageFixture(input.messageId ? { messageId: input.messageId } : {});
+  return { message, messageId: message.messageId, ...update };
+}
+
+/** Страница изменений с курсором последнего события. */
+export function chatUpdatesPageFixture(
+  events: readonly ChatUpdate[] = [],
+  input: Partial<Omit<ChatUpdatesPage, 'events'>> = {},
+): ChatUpdatesPage {
+  return {
+    events: [...events],
+    nextEventSeq: events.at(-1)?.eventSeq ?? 0,
+    resetRequired: false,
     ...input,
   };
 }

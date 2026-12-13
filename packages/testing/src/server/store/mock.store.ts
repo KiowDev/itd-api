@@ -37,7 +37,6 @@ export class MockStore {
   comments = new Map<string, CommentRecord>();
   notifications: NotificationRecord[] = [];
   chats = new ChatIndex();
-  readonly chatSequences = new Map<string, number>();
   readonly files = new Map<string, FileRecord>();
   readonly chatUploads = new Map<string, ChatUpload>();
   shopProducts = new Map<string, ShopProduct>();
@@ -100,7 +99,6 @@ export class MockStore {
     this.comments = contents.comments;
     this.notifications = contents.notifications;
     this.chats = contents.chats;
-    this.chatSequences.clear();
     this.files.clear();
     this.chatUploads.clear();
     this.#uploadIds.reset(1);

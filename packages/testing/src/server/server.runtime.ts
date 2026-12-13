@@ -1,4 +1,5 @@
 import type { ItdClock } from 'itd-api';
+import { ChatDelivery } from './chats/chats.delivery.js';
 import { ChatService } from './chats/chats.service.js';
 import { CommentPresenter } from './comments/comments.presenter.js';
 import { CommentService } from './comments/comments.service.js';
@@ -18,6 +19,7 @@ import type {
   MockServerSnapshot,
   MockServices,
 } from './server.types.js';
+import { TokenAuthenticator } from './shared/token.authenticator.js';
 import { ShopPresenter } from './shop/shop.presenter.js';
 import { ShopService } from './shop/shop.service.js';
 import { MockStore } from './store/mock.store.js';
@@ -32,6 +34,7 @@ export class MockServerRuntime {
   readonly services: MockServices;
   readonly presenters: MockPresenters;
   readonly delivery: NotificationDelivery;
+  readonly auth: TokenAuthenticator;
 
   constructor(clock: ItdClock) {
     const store = new MockStore(clock);
@@ -41,7 +44,8 @@ export class MockServerRuntime {
     const comments = new CommentService(store, users, posts, notifications);
     const hashtags = new HashtagService(posts);
     const search = new SearchService(users, hashtags);
-    const chats = new ChatService(store, users);
+    this.auth = new TokenAuthenticator(users);
+    const chats = new ChatService(store, users, new ChatDelivery(store, this.auth));
     const files = new FileService(store);
     const shop = new ShopService(store);
     const userPresenter = new UserPresenter(users, posts);
@@ -65,6 +69,7 @@ export class MockServerRuntime {
   /** Валидирует seed полностью и заменяет данные только после успешной сборки. */
   load(seed: MockServerSeed | undefined): void {
     this.store.load(buildStoreContents(seed, () => this.store.now()));
+    this.services.chats.events.reset();
     this.delivery.detachAll();
   }
 

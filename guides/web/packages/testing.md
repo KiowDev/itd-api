@@ -185,8 +185,8 @@ const itd = new ItdClient({
   пользователи получают `test_user_1`, `test_user_2` и так далее.
 - `createdAt` принимает любую дату, которую разбирает `Date.parse`, и хранит её в ISO-8601 UTC.
   Без даты берётся текущее время часов сервера.
-- После `reset()` транспорты из `notificationEvents()` больше не получают уведомлений —
-  создайте их заново.
+- `reset()` очищает журналы событий и отключает прежние соединения. Для новых подписок
+  снова вызовите `notificationEvents()` или создайте клиент с новыми `clientOptions()`.
 
 Ответ на комментарий уведомляет пользователя из `replyToUserId`. Если адресат не указан,
 уведомление получает автор родительского комментария.
@@ -204,7 +204,7 @@ const itd = new ItdClient({
 - хэштеги из разметки записей, тренды и записи по хэштегу;
 - поиск пользователей и хэштегов;
 - список, счётчик и отметка уведомлений прочитанными;
-- личные диалоги, история, текстовые сообщения, реакции и настройки участников;
+- личные диалоги, сообщения, реакции, настройки, присутствие и события с восстановлением связи;
 - загрузка файлов и вложения постов, комментариев, ответов и сообщений;
 - несколько клиентов с одним состоянием;
 - `snapshot()` для независимого снимка и `reset()` для возврата к исходным данным.
@@ -226,8 +226,8 @@ const itd = new ItdClient({
 - для файлов сохраняются метаданные и ссылки-заглушки. Сервер не отправляет содержимое во внешние сервисы;
 - посты с опросами отклоняются с `400`.
 
-Галерею медиа, приватность, блокировки, закрепление записей, настройки уведомлений
-и `chats.updates()` проверяют через `createMockFetch()` или `createMockOperations()`.
+Галерею медиа, приватность, блокировки, закрепление записей и настройки уведомлений
+проверяют через `createMockFetch()` или `createMockOperations()`.
 Неизвестный маршрут возвращает `501` с кодом `MOCK_ROUTE_NOT_IMPLEMENTED`.
 В конце теста можно вызвать `server.assertNoUnsupportedRequests()`.
 
@@ -291,9 +291,10 @@ await pending;
 
 ```ts
 const transport = server.notificationEvents({ as: 'alice' });
+const options = server.clientOptions({ as: 'alice' });
 const alice = new ItdClient({
-  ...server.clientOptions({ as: 'alice' }),
-  events: { notifications: { transport, syncCount: false, jitter: 0 } },
+  ...options,
+  events: { ...options.events, notifications: { transport, syncCount: false, jitter: 0 } },
 });
 const stream = alice.notifications.events;
 
@@ -314,12 +315,22 @@ await stream.drain();
 зарегистрируйте `sseResponse()` в `createMockFetch()`; для тайм-аута рукопожатия используйте
 `hangingResponse`.
 
+`clientOptions()` задаёт WebSocket в памяти. Для восстановления с известной позиции
+передайте `eventSeq` из `chats.list()` в `chats.events.connect(eventSeq)`.
+`waitForUpdate(alice.chats.events)` возвращает `ChatUpdate`. Вызов
+`server.dropChatConnections({ as: 'alice' })` обрывает все WebSocket-соединения пользователя.
+Переподключением управляют часы клиента.
+
+`chats.updates(since, limit)` читает до 100 событий за запрос. Сервер хранит последние
+1 000 изменений каждого пользователя. При `resetRequired` перечитайте список и подключитесь
+с новой позиции. Присутствие и действия собеседника передаются только в реальном времени.
+
 ## Заготовки данных
 
 Функции `userFixture()`, `publicProfileFixture()`, `postFixture()`, `commentFixture()`,
-`notificationFixture()`, `chatSummaryFixture()`, `chatMessageFixture()`, `sessionFixture()`
-и `pageFixture()` возвращают полностью
-типизированные значения с устойчивыми полями по умолчанию. Передавать нужно только важные
+`notificationFixture()`, `chatSummaryFixture()`, `chatMessageFixture()`, `chatUpdateFixture()`,
+`chatUpdatesPageFixture()`, `sessionFixture()` и `pageFixture()` возвращают типизированные
+значения с устойчивыми полями по умолчанию. Передавать нужно только важные
 для проверки отличия. `jwtFixture()` и `accessTokenFixture()` создают синтаксически
 корректные тестовые JWT, но не подписывают их настоящим ключом и не предназначены для
 рабочей авторизации.

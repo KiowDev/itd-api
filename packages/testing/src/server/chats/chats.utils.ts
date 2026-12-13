@@ -113,6 +113,31 @@ function readPosition({ chat, self }: ChatView): number {
   return self.readMessageId === null ? -1 : (chat.positions.get(self.readMessageId) ?? -1);
 }
 
+/** Скрывает сообщение один раз. Предыдущее видимое ищем только при удалении последнего. */
+export function hideMessage(view: ChatView, id: string): boolean {
+  const { chat, self } = view;
+  const position = chat.positions.get(id);
+  if (position === undefined) return false;
+  const message = chat.messages[position];
+  if (!message || message.hiddenFor?.has(self.userId)) return false;
+  message.hiddenFor ??= new Set();
+  message.hiddenFor.add(self.userId);
+
+  const activity = chat.activity.get(self.userId);
+  if (!activity) return true;
+  if (message.senderId !== self.userId && position > readPosition(view)) activity.unread--;
+  if (activity.latest === message) {
+    activity.latest = undefined;
+    for (let i = position - 1; i >= 0; i--) {
+      const previous = chat.messages[i];
+      if (!previous || previous.hiddenFor?.has(self.userId)) continue;
+      activity.latest = previous;
+      break;
+    }
+  }
+  return true;
+}
+
 /** Обновляет позицию и снимает ручную отметку. Возвращает true при изменении состояния. */
 export function advanceReadPosition(view: ChatView, id: string): boolean {
   const { chat, self } = view;

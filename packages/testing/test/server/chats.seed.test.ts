@@ -53,7 +53,7 @@ it('возвращает независимый снимок и сбрасыва
   await chats.setPinned('chat-2', true);
   await chats.deleteMessagesForMe('chat-2', ['m1']);
   const sent = await chats.sendMessageToUser(CAROL, { text: 'Новое' });
-  expect(sent).toMatchObject({ chatId: 'chat-3', messageId: 'message-4' });
+  expect(sent).toMatchObject({ chatId: 'chat-3', messageId: 'message-4', eventSeq: 4 });
   expect(snapshot.chats[0]?.messages[0]).toMatchObject({
     hiddenFor: [],
     createdAt: '2026-08-01T09:00:00.000Z',
@@ -63,7 +63,7 @@ it('возвращает независимый снимок и сбрасыва
   server.reset();
   expect(server.snapshot()).toEqual(snapshot);
   expect((await chats.list()).eventSeq).toBe(0);
-  expect(await chats.sendMessageToUser(CAROL, { text: 'Новое' })).toEqual(sent);
+  expect(await chats.sendMessageToUser(CAROL, { text: 'Новое' })).toEqual({ ...sent, eventSeq: 2 });
   await client.close();
 });
 

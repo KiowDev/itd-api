@@ -1,6 +1,9 @@
-import type { EventContext, NotificationEventContext } from 'itd-api';
+import type { ChatUpdate, EventContext, NotificationEventContext } from 'itd-api';
 
-export interface WaitForUpdateOptions<C extends EventContext = NotificationEventContext> {
+/** Отмена ожидания и отбор обновлений по данным, полученным от канала. */
+export interface WaitForUpdateOptions<
+  C extends EventContext | ChatUpdate = NotificationEventContext,
+> {
   signal?: AbortSignal;
   predicate?: (context: C) => boolean;
 }
