@@ -16,7 +16,6 @@ import { rateLimitRetryStep } from '../scheduling/retry.js';
 import { ServiceRegistry } from '../services.js';
 import { originOf } from '../url.js';
 import { HttpClient } from './http.js';
-import { createRequestAbortScope, type RequestAbortScope } from './lifecycle.js';
 import {
   composePipeline,
   createAttemptMiddleware,
@@ -38,7 +37,9 @@ import {
   type RequestHandler,
   type RequestQueueKey,
   requestQueueKey,
+  trackAccountWait,
 } from './pipeline.js';
+import { RequestAccount } from './request-account.js';
 import { Transport, type TransportDeps } from './transport.js';
 
 /** Имена стадий обработки запроса в порядке выполнения. @internal */
@@ -156,16 +157,13 @@ export function createClientRuntime<A extends AuthProvider>(
   const useBuckets = !!config.rateLimit && config.rateLimit.buckets;
   // В общем пуле одинаковые ключи экземпляров разных клиентов не делят квоту.
   let queueOwner: string | undefined;
-  let pendingScopedAttempts: Set<RequestAbortScope> | undefined;
-  const onAccountChange = useBuckets
-    ? () => {
-        if (queueOwner === undefined) return;
-        queueOwner = createUuidV4();
-        if (!pendingScopedAttempts?.size) return;
-        const reason = new ItdAbortError('Владелец авторизации изменился');
-        for (const attempt of pendingScopedAttempts) attempt.abort(reason);
-      }
-    : undefined;
+  let account = new RequestAccount();
+  const onAccountChange = () => {
+    const previous = account;
+    account = new RequestAccount();
+    queueOwner = undefined;
+    previous.invalidate();
+  };
 
   // Transport читает deviceId авторизации, а та отправляет свои запросы через готовый
   // pipeline. Цикл замыкается ленивыми callbacks строго внутри этой фабрики.
@@ -223,11 +221,6 @@ export function createClientRuntime<A extends AuthProvider>(
       (scope === undefined && responseQueue(request).usesBurst
         ? RateLimitPauseTarget.Bucket
         : undefined));
-
-  /** Проверяет владельца при постановке в очередь и перед отправкой. */
-  const assertQueueOwner = (owner: string | undefined): void => {
-    if (owner !== queueOwner) throw new ItdAbortError('Владелец авторизации изменился');
-  };
 
   /** Обновляет остаток бакета и применяет серверную паузу к её области действия. */
   const observeRateLimit: TransportDeps['onRateLimit'] = responseQueue
@@ -294,7 +287,10 @@ export function createClientRuntime<A extends AuthProvider>(
     },
     {
       name: ClientRuntimeStage.AuthPreflight,
-      middleware: createAuthPreflightMiddleware(() => auth),
+      middleware: createAuthPreflightMiddleware(
+        () => auth,
+        () => (queuedAuth ? undefined : account),
+      ),
     },
     {
       name: ClientRuntimeStage.Retry,
@@ -327,12 +323,12 @@ export function createClientRuntime<A extends AuthProvider>(
       name: ClientRuntimeStage.AuthPreparation,
       middleware: createAuthPreparationMiddleware(
         () => auth,
-        onAccountChange &&
-          ((request) => {
-            if (!queuedAuth || !operationRateLimitOf(request)) return undefined;
-            unsubscribeAccount ??= queuedAuth.onAccountChange?.(onAccountChange);
-            return queuedAuth.prepare();
-          }),
+        () => {
+          if (!queuedAuth) return undefined;
+          unsubscribeAccount ??= queuedAuth.onAccountChange?.(onAccountChange);
+          return queuedAuth.prepare();
+        },
+        () => account,
       ),
     },
   ];
@@ -342,30 +338,14 @@ export function createClientRuntime<A extends AuthProvider>(
       name: ClientRuntimeStage.Queue,
       middleware: createQueueMiddleware((request, task) => {
         const key = queueKeyFor(request);
-        if (key.owner !== undefined) assertQueueOwner(key.owner);
         const queue = queueFor(key);
         key.scheduledQueue = queue;
-        if (key.owner === undefined) return queue.schedule(task, request.signal);
-
-        const scope = createRequestAbortScope(request.signal, undefined, config.clock);
-        pendingScopedAttempts ??= new Set();
-        const pending = pendingScopedAttempts;
-        pending.add(scope);
-        const release = () => {
-          if (pending.delete(scope)) scope.cleanup();
-        };
-
-        return queue
-          .schedule(
-            () => {
-              release();
-              assertQueueOwner(key.owner);
-              return task();
-            },
-            scope.signal,
-            operationRateLimitOf(request)?.cost,
-          )
-          .finally(release);
+        return queue.schedule(
+          task,
+          request.signal,
+          operationRateLimitOf(request)?.cost,
+          trackAccountWait(request),
+        );
       }),
     });
   }
@@ -428,8 +408,11 @@ export function createClientRuntime<A extends AuthProvider>(
     http,
     cookies: jar,
     onAccountChange,
+    onTokenChange: () => {
+      account.tokenVersion++;
+    },
   });
-  queuedAuth = onAccountChange ? queuedAuthPreparation(auth) : undefined;
+  queuedAuth = queuedAuthPreparation(auth);
   const stageOrder = Object.freeze([
     ...operationStages.map(({ name }) => name),
     ...executionStages.map(({ name }) => name),

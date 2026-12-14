@@ -171,6 +171,7 @@ export class HttpClient {
     const startedAt = this.#clock.now();
     const tracked = initializeOperationState(request, {
       lifecycleSignal: scope.signal,
+      abort: scope.abort,
       reader: options.reader,
       disposeCleanup: options.disposeCleanup,
       rateLimit: options.rateLimit,

@@ -146,7 +146,7 @@ describe('createRestClient — авторизация', () => {
     }
   });
 
-  it('сохраняет ожидающую отправку при смене аккаунта с buckets: false', async () => {
+  it('отменяет ожидающую отправку при смене аккаунта с buckets: false', async () => {
     vi.useFakeTimers();
     try {
       let token = makeJwt({ sub: 'a' });
@@ -163,17 +163,16 @@ describe('createRestClient — авторизация', () => {
       const first = client.chats.sendMessage('target', { text: 'first' });
       const second = expect(
         client.chats.sendMessage('target', { text: 'second' }),
-      ).resolves.toMatchObject({ messageId: 'second' });
+      ).rejects.toBeInstanceOf(ItdAbortError);
       await vi.advanceTimersByTimeAsync(0);
       expect(client.rateLimitState()).toMatchObject([{ bucket: 'default', pending: 1 }]);
 
       token = makeJwt({ sub: 'b' });
       await auth.token();
+      await second;
       finishFirst(json({ message_id: 'first' }));
       await first;
-      await second;
-
-      expect(mock.calls[1]?.headers.get('authorization')).toBe(`Bearer ${token}`);
+      expect(mock.callCount).toBe(1);
     } finally {
       vi.useRealTimers();
     }

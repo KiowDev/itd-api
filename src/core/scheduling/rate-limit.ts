@@ -358,13 +358,27 @@ export class BucketQueue {
     return this.#tokens + restored >= (this.#burst ?? Math.min(capacity, this.#maxTokens));
   }
 
-  /** Ставит запрос в очередь единого планировщика направления. */
-  schedule<T>(task: () => Promise<T>, signal?: AbortSignal, cost = 1): Promise<T> {
-    if (signal?.aborted) return Promise.reject(queueAbortError());
+  /**
+   * Ставит запрос в очередь единого планировщика направления.
+   * @param onDequeue снимает наблюдение за ожиданием при запуске или отмене задачи
+   */
+  schedule<T>(
+    task: () => Promise<T>,
+    signal?: AbortSignal,
+    cost = 1,
+    onDequeue?: () => void,
+  ): Promise<T> {
+    if (signal?.aborted) {
+      onDequeue?.();
+      return Promise.reject(queueAbortError());
+    }
 
     return new Promise<T>((resolve, reject) => {
       let queued: WaitingNode;
-      const detach = () => signal?.removeEventListener('abort', onAbort);
+      const detach = () => {
+        signal?.removeEventListener('abort', onAbort);
+        onDequeue?.();
+      };
       const onAbort = () => {
         if (!this.#waiting.remove(queued)) return;
         queued.task.cancel(queueAbortError());

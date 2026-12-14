@@ -14,6 +14,7 @@ import { dispatchRequestHook, hasRequestHook } from '../plugins/hooks.js';
 import type { PluginRegistry } from '../plugins/registry.js';
 import {
   createRetryScheduler,
+  isRequestBodyReplayable,
   type RetryScheduler,
   rateLimitRetryStep,
   resolveRetryPolicy,
@@ -31,9 +32,11 @@ import {
   type RequestHandler,
   type RequestMiddleware,
   requestAuthRecoveryState,
+  trackAccountWait,
   withLayerHeaders,
   withOperationState,
 } from './pipeline.js';
+import type { RequestAccount } from './request-account.js';
 
 /** Сигнал для запроса без lifecycle: никогда не срабатывает. */
 const IDLE_SIGNAL = new AbortController().signal;
@@ -157,10 +160,13 @@ export function createServicesMiddleware(registry: ServiceRegistry): RequestMidd
 /** Однократная auth-подготовка вне retry исходного запроса. */
 export function createAuthPreflightMiddleware(
   getAuth: () => Pick<AuthProvider, 'preflight'>,
+  getAccount: () => RequestAccount | undefined,
 ): RequestMiddleware {
   return (request, next) => {
     if (request.skipAuth) return next(request);
 
+    const account = getAccount();
+    if (account) requestAuthRecoveryState(request).account = account;
     const auth = getAuth();
     const preflight = auth.preflight;
     if (!preflight) return next(request);
@@ -181,14 +187,17 @@ export function createAuthPreflightMiddleware(
  */
 export function createAuthPreparationMiddleware(
   getAuth: () => Pick<AuthProvider, 'prepare'>,
-  prepareQueuedAuth?: (request: PipelineRequest) => Promise<() => boolean> | undefined,
+  prepareQueuedAuth?: () => Promise<() => boolean> | undefined,
+  getAccount?: () => RequestAccount,
 ): RequestMiddleware {
   return (request, next) => {
     if (request.skipAuth) return next(request);
 
     const auth = getAuth();
     const prepare = auth.prepare;
-    const queued = prepareQueuedAuth?.(request);
+    const state = requestAuthRecoveryState(request);
+    state.account?.assertCurrent();
+    const queued = prepareQueuedAuth?.();
     if (!queued && !prepare) return next(request);
 
     return (async () => {
@@ -202,10 +211,14 @@ export function createAuthPreparationMiddleware(
         }
       } catch (error) {
         // Recovery пропускает только эту ошибку; retry не считается восстановлением.
-        requestAuthRecoveryState(request).preparationErrors.add(error);
+        state.preparationErrors ??= new Set();
+        state.preparationErrors.add(error);
         throw error;
       }
       if (isCurrent?.() === false) throw new ItdAbortError('Владелец авторизации изменился');
+      // У внешнего источника владелец известен только после чтения токена.
+      if (getAccount) state.account ??= getAccount();
+      state.account?.assertCurrent();
       return next(request);
     })();
   };
@@ -224,6 +237,11 @@ export function createAuthHeadersMiddleware(
   return (request, next) => {
     if (request.skipAuth) return next(request);
 
+    const state = requestAuthRecoveryState(request);
+    if (state.account) {
+      state.account.assertCurrent();
+      state.tokenVersion = state.account.tokenVersion;
+    }
     const headers = auth.currentHeaders();
     return next(Object.keys(headers).length > 0 ? withLayerHeaders(request, headers) : request);
   };
@@ -253,22 +271,30 @@ export function createAuthRecoveryMiddleware(
       return await next(request);
     } catch (error) {
       const recovery = requestAuthRecoveryState(request);
-      const preparationFailed = recovery.preparationErrors.delete(error);
+      const preparationFailed = recovery.preparationErrors?.delete(error);
       // Обновляем и повторяем ровно один раз, чтобы не зациклиться, если сервер
       // отдаёт 401 и на свежем токене.
       if (
+        request.skipAuth ||
         request.skipAuthRefresh ||
         recovery.recovered ||
         preparationFailed ||
         !isItdApiError(error) ||
-        error.status !== 401
+        error.status !== 401 ||
+        !isRequestBodyReplayable(request)
       ) {
         throw error;
       }
 
-      const pending = auth.recover();
-      const refreshed = await (request.signal ? waitForRequest(pending, request.signal) : pending);
-      if (!refreshed) throw error;
+      recovery.account?.assertCurrent();
+      // Запоздавший 401 после обновления токена требует только повтора.
+      if (recovery.tokenVersion === recovery.account?.tokenVersion) {
+        const pending = auth.recover();
+        const refreshed = await (request.signal
+          ? waitForRequest(pending, request.signal)
+          : pending);
+        if (!refreshed) throw error;
+      }
 
       recovery.recovered = true;
       return next({ ...request, skipAuthRefresh: true });
@@ -376,27 +402,32 @@ export function createRetryMiddleware(deps: RetryMiddlewareDeps): RequestMiddlew
             : backoff?.(error, retryAttempt, policy);
           if (delay === undefined) throw error;
 
-          if (hasRequestHook(deps.hooks, 'onRetry')) {
-            const notification = dispatchRequestHook(deps.hooks, 'onRetry', {
-              operationId: request.operationId,
-              signal: request.signal,
-              method,
-              path: request.path,
-              url: deps.buildUrl(request),
-              // Умолчания транспорта добавляются после слоя повторов и сюда не входят.
-              headers: new Headers({ ...request.layerHeaders, ...request.headers }),
-              attempt: transportAttempt,
-              error,
-              delay,
-            });
-            await (request.signal ? waitForRequest(notification, request.signal) : notification);
+          const release = trackAccountWait(request);
+          try {
+            if (hasRequestHook(deps.hooks, 'onRetry')) {
+              const notification = dispatchRequestHook(deps.hooks, 'onRetry', {
+                operationId: request.operationId,
+                signal: request.signal,
+                method,
+                path: request.path,
+                url: deps.buildUrl(request),
+                // Умолчания транспорта добавляются после слоя повторов и сюда не входят.
+                headers: new Headers({ ...request.layerHeaders, ...request.headers }),
+                attempt: transportAttempt,
+                error,
+                delay,
+              });
+              await (request.signal ? waitForRequest(notification, request.signal) : notification);
+            }
+
+            deps.logger?.info(
+              `повтор ${method} ${request.path}, попытка ${transportAttempt + 1} через ${delay} мс`,
+            );
+
+            await sleep(deps.clock ?? systemClock, delay, request.signal);
+          } finally {
+            release?.();
           }
-
-          deps.logger?.info(
-            `повтор ${method} ${request.path}, попытка ${transportAttempt + 1} через ${delay} мс`,
-          );
-
-          await sleep(deps.clock ?? systemClock, delay, request.signal);
         }
       }
     })();

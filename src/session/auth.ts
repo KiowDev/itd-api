@@ -194,6 +194,7 @@ export function resolveSessionConfig(
 export function createItdAuth(options: SessionOptions, deps: AuthProviderDeps): AuthManager {
   return new AuthManager(resolveSessionConfig(options, deps.config), deps.http, deps.cookies, {
     onAccountChange: deps.onAccountChange,
+    onTokenChange: options.autoRefresh === false ? undefined : deps.onTokenChange,
   });
 }
 
@@ -349,10 +350,7 @@ function nextAuthScope(): string {
   return String(authScopeSequence);
 }
 
-interface AuthManagerHooks {
-  /** Вызывается синхронно перед заменой владельца авторизации. */
-  onAccountChange?: (() => void) | undefined;
-}
+type AuthManagerHooks = Pick<AuthProviderDeps, 'onAccountChange' | 'onTokenChange'>;
 
 interface RefreshExpectation {
   epoch: number;
@@ -593,8 +591,8 @@ export class AuthManager implements AuthProvider {
 
   /** Обновляет резервный идентификатор и закрывает события при смене аккаунта. */
   #transitionAuth(accessToken: string | undefined, rotateFallback = true): void {
-    const knownPrevious = this.#session !== undefined;
-    const previous = this.#identityForToken(this.#session?.accessToken);
+    const previousToken = this.#session?.accessToken ?? this.#externalToken;
+    const previous = this.#identityForToken(previousToken ?? undefined);
     const current = this.#identityForToken(accessToken);
     const changed =
       previous.userId !== undefined && current.userId !== undefined
@@ -602,7 +600,12 @@ export class AuthManager implements AuthProvider {
         : previous.userId !== current.userId || rotateFallback;
 
     if (rotateFallback || changed) this.#rotateAuthScope();
-    if (knownPrevious && changed) this.#hooks.onAccountChange?.();
+    // Первый токен, полученный по cookie, продолжает ту же сессию.
+    if (changed && this.#session !== undefined && (rotateFallback || previousToken)) {
+      this.#hooks.onAccountChange?.();
+    } else if (accessToken && accessToken !== previousToken) {
+      this.#hooks.onTokenChange?.();
+    }
   }
 
   /**
@@ -1287,7 +1290,9 @@ export class AuthManager implements AuthProvider {
     // Прежний refresh-токен и cookie намеренно не переносятся: вход выдал новую сессию,
     // и держаться за старую было бы ошибкой. Идентификатор устройства добавит #saveSession.
     this.#invalidateInFlight();
-    this.#transitionAuth(accessToken);
+    // Первый ленивый вход завершает подготовку ожидающих запросов этого аккаунта.
+    if (this.#session?.accessToken) this.#transitionAuth(accessToken);
+    else this.#rotateAuthScope();
     const saved = this.#saveSession({ accessToken, obtainedAt: this.#config.clock.now() });
     this.#emitter.emit('tokens', { accessToken });
     this.#emitter.emit('signIn', { accessToken });

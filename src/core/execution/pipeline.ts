@@ -3,6 +3,7 @@ import type { RateLimitBucketDefinition } from '../catalog.js';
 import type { CookieJar } from '../cookies.js';
 import type { OperationRequestOptions } from '../options.js';
 import type { BucketQueue } from '../scheduling/rate-limit.js';
+import type { RequestAccount } from './request-account.js';
 
 /*
  * Служебное состояние одной логической операции лежит в объекте запроса под перечислимым
@@ -18,9 +19,14 @@ export type OperationReader = (
   request: Readonly<OperationRequestOptions>,
 ) => unknown;
 
+/** Состояние авторизации одной логической операции. @internal */
 interface RequestAuthRecoveryState {
   recovered: boolean;
-  preparationErrors: Set<unknown>;
+  preparationErrors?: Set<unknown>;
+  /** Владелец первой попытки остаётся общим для всех повторов. */
+  account?: RequestAccount;
+  /** Версия токена на момент отправки последней попытки. */
+  tokenVersion?: number;
 }
 
 /**
@@ -51,6 +57,7 @@ interface OperationState {
   authRecovery?: RequestAuthRecoveryState;
   errorReporting?: RequestErrorReportingState;
   lifecycleSignal?: AbortSignal;
+  abort?: ((reason: unknown) => void) | undefined;
   reader?: OperationReader;
   disposeCleanup?: true;
 }
@@ -71,6 +78,7 @@ function operationState(request: PipelineRequest): OperationState {
 
 interface InitialOperationState {
   lifecycleSignal: AbortSignal;
+  abort?: ((reason: unknown) => void) | undefined;
   reader?: OperationReader | undefined;
   disposeCleanup?: boolean | undefined;
   rateLimit?: OperationRateLimit | undefined;
@@ -91,6 +99,7 @@ export function initializeOperationState<T extends PipelineRequest>(
 ): T {
   const state: OperationState = {
     lifecycleSignal: initial.lifecycleSignal,
+    abort: initial.abort,
     ...(initial.reader === undefined ? {} : { reader: initial.reader }),
     ...(initial.disposeCleanup ? { disposeCleanup: true as const } : {}),
     ...(initial.rateLimit === undefined ? {} : { rateLimit: initial.rateLimit }),
@@ -138,11 +147,14 @@ export function lifecycleSignalOf(request: PipelineRequest): AbortSignal | undef
 /** Возвращает общее для всех retry состояние восстановления авторизации. @internal */
 export function requestAuthRecoveryState(request: PipelineRequest): RequestAuthRecoveryState {
   const state = operationState(request);
-  const current = state.authRecovery;
-  if (current) return current;
-  const recovery = { recovered: false, preparationErrors: new Set<unknown>() };
-  state.authRecovery = recovery;
-  return recovery;
+  state.authRecovery ??= { recovered: false };
+  return state.authRecovery;
+}
+
+/** Связывает ожидание операции со сменой её владельца. @internal */
+export function trackAccountWait(request: PipelineRequest): (() => void) | undefined {
+  const { abort, authRecovery } = operationState(request);
+  return abort && authRecovery?.account?.track(abort);
 }
 
 /** Создаёт общий для копий логического запроса учёт вызовов `onError`. @internal */

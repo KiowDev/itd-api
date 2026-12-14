@@ -1441,6 +1441,8 @@ describe('границы очереди', () => {
   });
 
   it('после ожидания очереди подставляет самый свежий токен', async () => {
+    const old = makeJwt({ sub: 'a', sid: 'first' });
+    const fresh = makeJwt({ sub: 'a', sid: 'second' });
     let releaseFirst!: () => void;
     const { itd, mock } = makeClient(
       (_request, index) =>
@@ -1450,7 +1452,7 @@ describe('границы очереди', () => {
             })
           : json({ data: { second: true } }),
       {
-        auth: 'old-token',
+        auth: old,
         rateLimit: { concurrency: 1 },
         timeout: 0,
       },
@@ -1461,15 +1463,15 @@ describe('границы очереди', () => {
 
     const second = itd.request({ method: 'GET', path: '/second' });
     // Второй запрос уже подготовил auth state, но ждёт занятый транспортный slot.
-    await Promise.resolve();
-    await itd.setSession({ accessToken: 'fresh-token' });
+    await vi.waitFor(() => expect(itd.rateLimitState()[0]?.pending).toBe(1));
+    await itd.setSession({ accessToken: fresh });
 
     releaseFirst();
     await expect(first).resolves.toEqual({ first: true });
     await expect(second).resolves.toEqual({ second: true });
 
-    expect(mock.calls[0]?.headers.get('authorization')).toBe('Bearer old-token');
-    expect(mock.calls[1]?.headers.get('authorization')).toBe('Bearer fresh-token');
+    expect(mock.calls[0]?.headers.get('authorization')).toBe(`Bearer ${old}`);
+    expect(mock.calls[1]?.headers.get('authorization')).toBe(`Bearer ${fresh}`);
   });
 });
 
@@ -2209,27 +2211,29 @@ describe('общее поведение клиента', () => {
   });
 
   it('на новой retry-попытке заново читает обновлённый токен', async () => {
+    const old = makeJwt({ sub: 'a', sid: 'first' });
+    const fresh = makeJwt({ sub: 'a', sid: 'second' });
     let client: ItdClient | undefined;
     const built = makeClient(
       (request, index) =>
         index === 0
           ? json({}, { status: 500 })
-          : request.headers.get('authorization') === 'Bearer fresh-token'
+          : request.headers.get('authorization') === `Bearer ${fresh}`
             ? feedPage(['1'], null)
             : json({}, { status: 401 }),
       {
-        auth: 'old-token',
+        auth: old,
         retry: { attempts: 2, baseDelay: 0, jitter: 0 },
         hooks: {
-          onRetry: () => client?.setSession({ accessToken: 'fresh-token' }),
+          onRetry: () => client?.setSession({ accessToken: fresh }),
         },
       },
     );
     client = built.itd;
 
     await expect(client.posts.list()).resolves.toMatchObject({ items: [{ id: '1' }] });
-    expect(built.mock.calls[0]?.headers.get('authorization')).toBe('Bearer old-token');
-    expect(built.mock.calls[1]?.headers.get('authorization')).toBe('Bearer fresh-token');
+    expect(built.mock.calls[0]?.headers.get('authorization')).toBe(`Bearer ${old}`);
+    expect(built.mock.calls[1]?.headers.get('authorization')).toBe(`Bearer ${fresh}`);
   });
 
   it('retry у запроса переопределяет глобальную настройку', async () => {
