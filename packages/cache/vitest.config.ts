@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       'itd-api': fileURLToPath(new URL('../../src/index.ts', import.meta.url)),
+      '@itd-api/testing': fileURLToPath(new URL('../testing/src/index.ts', import.meta.url)),
     },
   },
   test: {

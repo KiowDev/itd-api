@@ -31,9 +31,11 @@ export const RESOURCE_RESULTS = {
     followers: page(user),
     following: page(user),
     blocked: page(user),
+    messageAllowlist: page(user),
     iterateFollowers: paginator(user),
     iterateFollowing: paginator(user),
     iterateBlocked: paginator(user),
+    iterateMessageAllowlist: paginator(user),
   },
   posts: {
     create: post,

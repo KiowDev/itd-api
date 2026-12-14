@@ -12,7 +12,7 @@
 npm install itd-api @itd-api/hydrate
 ```
 
-Требуется `itd-api >=0.13.0 <1.0.0`.
+Требуется `itd-api >=0.14.1 <1.0.0`.
 
 ## Использование
 
@@ -48,9 +48,11 @@ type AppClient = HydratedClient<ItdClient>;
 |---|---|
 | пост | `get()`, `like()`, `unlike()`, `comment()`, `voiceComment()`, `getComments()`, `iterateComments()`, `update()`, `vote()`, `repost()`, `unrepost()`, `remove()`, `restore()`, `pin()`, `unpin()`, `report()` |
 | комментарий | `like()`, `unlike()`, `reply()`, `update()`, `remove()`, `restore()`, `getReplies()`, `iterateReplies()`, `report()` |
-| пользователь: автор, профиль, участник уведомления, пользователь из списка | `get()`, `follow()`, `unfollow()`, `block()`, `unblock()`, `getPosts()`, `iteratePosts()`, `getLikedPosts()`, `iterateLikedPosts()`, `getFollowers()`, `iterateFollowers()`, `getFollowing()`, `iterateFollowing()`, `report()` |
+| пользователь | `get()`, `follow()`, `unfollow()`, `block()`, `unblock()`, `addToMessageAllowlist()`, `removeFromMessageAllowlist()`, `getPosts()`, `iteratePosts()`, `getLikedPosts()`, `iterateLikedPosts()`, `getFollowers()`, `iterateFollowers()`, `getFollowing()`, `iterateFollowing()`, `report()` |
 | вложение | `isImage()`, `isVideo()`, `isAudio()` |
 | уведомление | `getPost()`, `markRead()`, `comment` |
+| чат | `getMessages()`, `sendMessage()`, `markRead()` |
+| сообщение из истории чата | `reply()`, `edit()`, `markRead()`, `markHeard()`, `getReactions()`, `setReactions()`, `deleteForMe()`, `deleteForAll()` |
 | хэштег из `hashtags.trending()` и `search.all()` | `getPosts()`, `iteratePosts()` |
 | город доставки | `points()` |
 | устройство из `scanQrLogin()` | `approve()`, `reject()` |
@@ -160,6 +162,7 @@ await stream.connect();
 
 ## Типы
 
-Пользователь любого вида — `HydratedUser<T>`, пост и оригинал репоста — `HydratedPost<T>`,
-страница и пагинатор — `HydratedPage<Item>` и `HydratedPaginator<Item>`. Тип гидратированного
-ресурса — `HydratedClient['posts']`.
+Пользователь — `HydratedUser<T>`, пост и оригинал репоста — `HydratedPost<T>`,
+чат — `HydratedChat`, сообщение — `HydratedChatMessage`.
+Типы страницы и пагинатора — `HydratedPage<Item>` и `HydratedPaginator<Item>`.
+Тип ресурса постов — `HydratedClient['posts']`.

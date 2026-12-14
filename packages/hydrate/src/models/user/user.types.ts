@@ -1,4 +1,4 @@
-import type { UserBase } from 'itd-api';
+import type { MessageAllowlistUser, UserBase } from 'itd-api';
 import type { ResourceAction } from '../../actions/action.types.js';
 import type { ReportAction } from '../../actions/report.types.js';
 import type { ModelKind } from '../model.constants.js';
@@ -16,6 +16,10 @@ export interface HydratedUserActions {
   readonly block: ResourceAction<'users', 'block'>;
   /** Снимает блокировку. */
   readonly unblock: ResourceAction<'users', 'unblock'>;
+  /** Добавляет пользователя в список исключений для личных сообщений. */
+  readonly addToMessageAllowlist: ResourceAction<'users', 'addToMessageAllowlist'>;
+  /** Удаляет пользователя из списка исключений для личных сообщений. */
+  readonly removeFromMessageAllowlist: ResourceAction<'users', 'removeFromMessageAllowlist'>;
   /** Загружает страницу стены. */
   readonly getPosts: ResourceAction<'posts', 'byUser'>;
   /** Перебирает стену постранично. */
@@ -37,4 +41,7 @@ export interface HydratedUserActions {
 }
 
 /** Пользователь любого вида — автор, участник уведомления, профиль — с действиями над ним. */
-export type HydratedUser<T extends UserBase = UserBase> = HydratedModel<typeof ModelKind.User, T>;
+export type HydratedUser<T extends UserBase | MessageAllowlistUser = UserBase> = HydratedModel<
+  typeof ModelKind.User,
+  T
+>;

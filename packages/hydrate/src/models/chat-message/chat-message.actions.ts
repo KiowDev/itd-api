@@ -27,7 +27,9 @@ function messageIdOf(model: AnyRecord): string {
   return stringProperty(model, 'messageId', 'идентификатор сообщения');
 }
 
-function messageAction(method: 'editMessage' | 'markRead' | 'reactions'): ModelAction {
+function messageAction(
+  method: 'editMessage' | 'markRead' | 'markHeard' | 'reactions' | 'setReactions',
+): ModelAction {
   return function action(this: AnyRecord, ...args: unknown[]): unknown {
     const { chats } = modelContext(this).facade;
     return Reflect.apply(chats[method], chats, [chatIdOf(this), messageIdOf(this), ...args]);
@@ -56,7 +58,9 @@ export const CHAT_MESSAGE_ACTIONS = Object.freeze({
   },
   edit: messageAction('editMessage'),
   markRead: messageAction('markRead'),
+  markHeard: messageAction('markHeard'),
   deleteForMe: deleteAction('deleteMessagesForMe'),
   deleteForAll: deleteAction('deleteMessagesForAll'),
   getReactions: messageAction('reactions'),
+  setReactions: messageAction('setReactions'),
 } satisfies Record<keyof HydratedChatMessageActions, ModelAction>);

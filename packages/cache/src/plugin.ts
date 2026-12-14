@@ -62,9 +62,12 @@ export interface CachePlugin extends ClientPlugin {
   ): Unsubscribe;
 }
 
-interface CacheEntry {
+interface CacheTarget {
   accountScope: string;
   operation: OperationId;
+}
+
+interface CacheEntry extends CacheTarget {
   value: unknown;
 }
 
@@ -83,15 +86,10 @@ type NotificationStreamIdentity = Pick<
   'baseUrl' | 'getAuthIdentity' | 'getAuthScope'
 >;
 
-interface PendingEntry {
-  accountScope: string;
-  operation: OperationId;
-  promise: Promise<LoadedValue>;
-}
-
-interface KeyState {
+/** Запросы одного ключа, результаты которых ещё можно сохранить. */
+interface ActiveLoad extends CacheTarget {
   active: number;
-  generation: number;
+  pending?: Promise<unknown> | undefined;
 }
 
 const DEFAULT_MAX_ENTRIES = 500;
@@ -170,80 +168,43 @@ export function cache(options: CacheOptions): CachePlugin {
     updateAgeOnGet: false,
     allowStale: false,
   });
-  const pending = new Map<string, PendingEntry>();
-  const operationGenerations = new Map<OperationId, number>();
-  const scopeGenerations = new Map<string, number>();
-  const scopeOperationGenerations = new Map<string, number>();
-  const keyStates = new Map<string, KeyState>();
-  let generation = 0;
+  const loads = new Map<string, ActiveLoad>();
   let installationSequence = 0;
 
-  const scopeOperationKey = (accountScope: string, operation: OperationId): string =>
-    JSON.stringify([accountScope, operation]);
-
   const clear = (): void => {
-    generation += 1;
     values.clear();
-    pending.clear();
+    loads.clear();
+  };
+
+  /** Удаление активной загрузки запрещает запись её ответа после инвалидации. */
+  const discard = (
+    operations: CacheMutation['invalidates'],
+    accountScope?: string,
+    forAll?: readonly OperationId[],
+  ): void => {
+    if (operations !== CacheInvalidation.All && !operations.length && !forAll?.length) return;
+    const selected = operations === CacheInvalidation.All ? undefined : new Set(operations);
+    const matches = (entry: CacheTarget): boolean => {
+      if (forAll?.includes(entry.operation)) return true;
+      if (accountScope !== undefined && entry.accountScope !== accountScope) return false;
+      return !selected || selected.has(entry.operation);
+    };
+
+    for (const [key, entry] of values.entries()) {
+      if (matches(entry)) values.delete(key);
+    }
+    for (const [key, entry] of loads) {
+      if (matches(entry)) loads.delete(key);
+    }
   };
 
   const invalidate = (...operations: OperationId[]): void => {
-    if (operations.length === 0) return;
-
-    const selected = new Set<OperationId>();
     for (const operation of operations as readonly string[]) {
       if (typeof operation !== 'string') {
         throw new CacheError(`Неизвестная операция кэша: ${JSON.stringify(operation)}`);
       }
-      const operationId = operation as OperationId;
-      selected.add(operationId);
-      operationGenerations.set(operationId, (operationGenerations.get(operationId) ?? 0) + 1);
     }
-
-    for (const [key, entry] of values.entries()) {
-      if (selected.has(entry.operation)) values.delete(key);
-    }
-    for (const [key, entry] of pending) {
-      if (selected.has(entry.operation)) pending.delete(key);
-    }
-  };
-
-  const clearScope = (accountScope: string): void => {
-    scopeGenerations.set(accountScope, (scopeGenerations.get(accountScope) ?? 0) + 1);
-
-    for (const [key, entry] of values.entries()) {
-      if (entry.accountScope === accountScope) values.delete(key);
-    }
-    for (const [key, entry] of pending) {
-      if (entry.accountScope === accountScope) pending.delete(key);
-    }
-  };
-
-  const invalidateScope = (accountScope: string, operations: readonly OperationId[]): void => {
-    if (operations.length === 0) return;
-
-    const selected = new Set(operations);
-    for (const operation of selected) {
-      const key = scopeOperationKey(accountScope, operation);
-      scopeOperationGenerations.set(key, (scopeOperationGenerations.get(key) ?? 0) + 1);
-    }
-
-    for (const [key, entry] of values.entries()) {
-      if (entry.accountScope === accountScope && selected.has(entry.operation)) values.delete(key);
-    }
-    for (const [key, entry] of pending) {
-      if (entry.accountScope === accountScope && selected.has(entry.operation)) pending.delete(key);
-    }
-  };
-
-  const applyMutation = (accountScope: string, mutation: CacheMutation): void => {
-    if (mutation.invalidates === CacheInvalidation.All) {
-      clearScope(accountScope);
-    } else if (mutation.scope === CachePolicyScope.Account) {
-      invalidateScope(accountScope, mutation.invalidates);
-    } else {
-      invalidate(...mutation.invalidates);
-    }
+    discard(operations);
   };
 
   const invalidateNotificationStream = (
@@ -259,8 +220,7 @@ export function cache(options: CacheOptions): CachePlugin {
         ? JSON.stringify([streamBaseUrl, legacyScope])
         : undefined;
 
-    if (accountScope === undefined) invalidate(...operations);
-    else invalidateScope(accountScope, operations);
+    discard(operations, accountScope);
   };
 
   const notificationMiddleware: EventMiddleware<NotificationEventContext> = async (
@@ -317,29 +277,30 @@ export function cache(options: CacheOptions): CachePlugin {
           : operation !== undefined || method === 'GET' || method === 'HEAD';
 
       if (!isRead) {
-        const mutation =
+        const mutation: CacheMutation | undefined =
           cacheMutation(request.operationId) ??
           (policy?.kind === CachePolicyKind.Mutation
             ? {
                 operationId: request.operationId,
                 invalidates: policy.invalidates,
-                ...(policy.scope === undefined ? {} : { scope: policy.scope }),
+                scope: policy.scope,
               }
             : undefined);
-        const startedIdentity = mutation ? await resolveIdentity() : undefined;
+        const scoped =
+          mutation?.invalidates === CacheInvalidation.All ||
+          mutation?.scope === CachePolicyScope.Account;
+        const started = scoped ? await resolveIdentity() : undefined;
         const result = await next(request);
-        if (mutation && startedIdentity) {
-          applyMutation(startedIdentity.accountScope, mutation);
-          const currentIdentity = await resolveIdentity();
-          if (
-            currentIdentity.accountScope !== startedIdentity.accountScope &&
-            (mutation.invalidates === CacheInvalidation.All ||
-              mutation.scope === CachePolicyScope.Account)
-          ) {
-            applyMutation(currentIdentity.accountScope, mutation);
-          }
-        } else {
+        if (!mutation) {
           clear();
+        } else {
+          discard(mutation.invalidates, started?.accountScope, mutation.invalidatesForAll);
+          if (started) {
+            const current = await resolveIdentity();
+            if (current.accountScope !== started.accountScope) {
+              discard(mutation.invalidates, current.accountScope);
+            }
+          }
         }
         return result;
       }
@@ -353,113 +314,64 @@ export function cache(options: CacheOptions): CachePlugin {
       if (unscopedKey === undefined) return next(request);
 
       const identity = await resolveIdentity();
-      const scope =
+      const sessionScoped =
         operation.id === 'auth.sessions' ||
-        (policy?.kind === CachePolicyKind.Query && policy.scope === CachePolicyScope.Session)
-          ? identity.sessionScope
-          : identity.accountScope;
+        (policy?.kind === CachePolicyKind.Query && policy.scope === CachePolicyScope.Session);
+      const scope = sessionScoped ? identity.sessionScope : identity.accountScope;
       const key = JSON.stringify([scope, unscopedKey]);
-
-      if (mode === CacheModes.Reload) {
-        // Прежняя загрузка только этого ключа не должна перезаписать принудительное обновление.
-        const state = keyStates.get(key) ?? {
-          active: 0,
-          generation: 0,
-        };
-        state.generation += 1;
-        keyStates.set(key, state);
-        values.delete(key);
-        pending.delete(key);
-      }
-
-      if (mode === CacheModes.Default) {
-        const hit = values.get(key);
-        if (hit) {
-          const cloned = cloneValue(hit.value);
-          if (cloned.cacheable) return cloned.value;
-          values.delete(key);
-        }
-
-        const existing = pending.get(key);
-        if (
-          config.deduplicate &&
-          request.signal === undefined &&
-          request.timeout === undefined &&
-          request.deadline === undefined &&
-          existing
-        ) {
-          const loaded = await existing.promise;
-          return cloneValue(loaded.value).value;
-        }
-      }
-
-      const startedGeneration = generation;
-      const startedScopeGeneration = scopeGenerations.get(identity.accountScope) ?? 0;
-      const startedOperationGeneration = operationGenerations.get(operation.id) ?? 0;
-      const scopedOperationKey = scopeOperationKey(identity.accountScope, operation.id);
-      const startedScopeOperationGeneration =
-        scopeOperationGenerations.get(scopedOperationKey) ?? 0;
-      const keyState = keyStates.get(key) ?? {
-        active: 0,
-        generation: 0,
-      };
-      keyState.active += 1;
-      keyStates.set(key, keyState);
-      const startedKeyGeneration = keyState.generation;
-      const load = (async (): Promise<LoadedValue> => {
-        try {
-          const result = await next(request);
-          const stored = cloneValue(result);
-          const currentIdentity = await resolveIdentity();
-          const currentScope =
-            operation.id === 'auth.sessions' ||
-            (policy?.kind === CachePolicyKind.Query && policy.scope === CachePolicyScope.Session)
-              ? currentIdentity.sessionScope
-              : currentIdentity.accountScope;
-
-          if (
-            stored.cacheable &&
-            currentScope === scope &&
-            generation === startedGeneration &&
-            (scopeGenerations.get(identity.accountScope) ?? 0) === startedScopeGeneration &&
-            (operationGenerations.get(operation.id) ?? 0) === startedOperationGeneration &&
-            (scopeOperationGenerations.get(scopedOperationKey) ?? 0) ===
-              startedScopeOperationGeneration &&
-            keyState.generation === startedKeyGeneration
-          ) {
-            values.set(key, {
-              accountScope: identity.accountScope,
-              operation: operation.id,
-              value: stored.value,
-            });
-          }
-
-          // Снимок уже отделён для кэша; инициатор получает независимый исходный ответ сети.
-          return { cacheable: stored.cacheable, value: result };
-        } finally {
-          keyState.active -= 1;
-          if (keyState.active === 0 && keyStates.get(key) === keyState) keyStates.delete(key);
-        }
-      })();
-
       const mayDeduplicate =
         mode === CacheModes.Default &&
         config.deduplicate &&
         request.signal === undefined &&
         request.timeout === undefined &&
         request.deadline === undefined;
-      const entry: PendingEntry = {
-        accountScope: identity.accountScope,
-        operation: operation.id,
-        promise: load,
+
+      if (mode === CacheModes.Reload) {
+        values.delete(key);
+        loads.delete(key);
+      } else {
+        const hit = values.get(key);
+        if (hit) {
+          const cloned = cloneValue(hit.value);
+          if (cloned.cacheable) return cloned.value;
+          values.delete(key);
+        }
+      }
+
+      let state = loads.get(key);
+      if (mayDeduplicate && state?.pending) return cloneValue(await state.pending).value;
+      if (!state) {
+        state = { accountScope: identity.accountScope, operation: operation.id, active: 0 };
+        loads.set(key, state);
+      }
+      state.active += 1;
+
+      const load = async (): Promise<unknown> => {
+        const result = await next(request);
+        if (loads.get(key) !== state) return result;
+        const current = await resolveIdentity();
+        const currentScope = sessionScoped ? current.sessionScope : current.accountScope;
+        if (currentScope === scope && loads.get(key) === state) {
+          const stored = cloneValue(result);
+          if (stored.cacheable) {
+            values.set(key, {
+              accountScope: identity.accountScope,
+              operation: operation.id,
+              value: stored.value,
+            });
+          }
+        }
+        return result;
       };
-      if (mayDeduplicate) pending.set(key, entry);
 
       try {
-        const loaded = await load;
-        return loaded.value;
+        const result = load();
+        if (mayDeduplicate) state.pending = result;
+        return await result;
       } finally {
-        if (pending.get(key) === entry) pending.delete(key);
+        if (mayDeduplicate) state.pending = undefined;
+        state.active -= 1;
+        if (state.active === 0 && loads.get(key) === state) loads.delete(key);
       }
     };
   };

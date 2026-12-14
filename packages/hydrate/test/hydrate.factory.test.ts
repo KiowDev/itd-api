@@ -15,6 +15,7 @@ import {
   AttachmentType,
   type ClientPlugin,
   ItdClient,
+  type MessageAllowlistUser,
   NotificationType,
   type OriginalPost,
   Paginator,
@@ -24,7 +25,12 @@ import {
   SpanType,
 } from 'itd-api';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { type HydratedClient, type HydratedPost, hydrateClient } from '../src/index.js';
+import {
+  type HydratedClient,
+  type HydratedPost,
+  type HydratedUser,
+  hydrateClient,
+} from '../src/index.js';
 
 const seed = {
   users: [
@@ -52,6 +58,68 @@ function hydratedServerClient() {
 }
 
 describe('hydrateClient', () => {
+  it('привязывает действия к пользователям из списка исключений и его пагинатора', async () => {
+    const { server, itd } = hydratedServerClient();
+    itd.use(cache({ ttl: 60_000, operations: ['users.messageAllowlist'] }));
+    try {
+      const alice = await itd.users.get('alice');
+      expect((await itd.users.messageAllowlist()).items).toEqual([]);
+      expect(await alice.addToMessageAllowlist()).toEqual({ inMessageAllowlist: true });
+      const [user] = (await itd.users.messageAllowlist()).items;
+      expectTypeOf(user).toEqualTypeOf<HydratedUser<MessageAllowlistUser> | undefined>();
+      expect((await user?.get())?.id).toBe(alice.id);
+      const [entry] = await itd.users.iterateMessageAllowlist().collect();
+      expect(await entry?.removeFromMessageAllowlist()).toEqual({ inMessageAllowlist: false });
+      expect((await itd.users.messageAllowlist()).items).toEqual([]);
+      server.assertNoUnsupportedRequests();
+    } finally {
+      await itd.close();
+    }
+  });
+
+  it('отмечает прослушивание и обновляет реакции по ID сообщения из истории', async () => {
+    const server = createMockServer({
+      seed: {
+        users: seed.users,
+        chats: [
+          {
+            id: 'dm',
+            participants: [{ userId: 'user-alice' }, { userId: 'user-bob' }],
+            messages: [
+              {
+                id: 'audio',
+                senderId: 'user-alice',
+                text: '',
+                attachments: [
+                  { fileId: 'voice', url: '/voice', mime: 'audio/webm', waveform: 'AQ==' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const itd = hydrateClient(new ItdClient(server.clientOptions({ as: 'bob' })));
+    try {
+      const [message] = await itd.chats.iterateMessages('dm').collect();
+      if (!message) throw new Error('В истории нет сообщения');
+      await message.markHeard();
+      expect(await itd.chats.heardMessages('dm', ['audio'])).toEqual(['audio']);
+      const { reactionVersion } = await message.getReactions();
+      const result = await message.setReactions({
+        reactions: [{ type: 'emoji', emoji: '👍' }],
+        expectedVersion: reactionVersion,
+        operationId: 'reaction',
+      });
+      expect(result.messageId).toBe('audio');
+      expect(result.reactions[0]?.chosen).toBe(true);
+      expect(await message.getReactions()).toEqual(result);
+      server.assertNoUnsupportedRequests();
+    } finally {
+      await itd.close();
+    }
+  });
+
   it('привязывает действия сводки чата к его идентификатору', async () => {
     const summary = chatSummaryFixture({ chatId: 'chat-a' });
     const message = chatMessageFixture({ messageId: 'message-a' });

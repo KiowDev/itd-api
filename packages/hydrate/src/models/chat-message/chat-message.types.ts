@@ -8,6 +8,7 @@ import type {
   ChatSentMessage,
   RequestOptions,
   SendChatMessageInput,
+  SetChatReactionsInput,
 } from 'itd-api';
 import type { HydratedModel } from '../model.types.js';
 
@@ -22,12 +23,19 @@ export interface HydratedChatMessageActions {
   edit(input: ChatMessageContent, options?: RequestOptions): Promise<ChatEditedMessage>;
   /** Отмечает историю прочитанной до этого сообщения. */
   markRead(options?: RequestOptions): Promise<ChatReadResult>;
+  /** Отмечает голосовое сообщение прослушанным. */
+  markHeard(options?: RequestOptions): Promise<void>;
   /** Удаляет сообщение из своей истории. */
   deleteForMe(options?: RequestOptions): Promise<ChatDeletedMessages>;
   /** Удаляет сообщение у всех участников. */
   deleteForAll(options?: RequestOptions): Promise<ChatDeletedMessages>;
   /** Получает текущее состояние реакций на сообщение. */
   getReactions(options?: RequestOptions): Promise<ChatMessageReactions>;
+  /** Заменяет свои реакции с проверкой версии из getReactions(). */
+  setReactions(
+    input: SetChatReactionsInput,
+    options?: RequestOptions,
+  ): Promise<ChatMessageReactions>;
 }
 
 /** Сообщение с действиями. */

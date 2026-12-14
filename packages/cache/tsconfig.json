@@ -26,7 +26,8 @@
     "forceConsistentCasingInFileNames": true,
 
     "paths": {
-      "itd-api": ["../../src/index.ts"]
+      "itd-api": ["../../src/index.ts"],
+      "@itd-api/testing": ["../testing/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "*.config.ts"]

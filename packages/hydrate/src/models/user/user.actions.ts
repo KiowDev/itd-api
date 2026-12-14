@@ -11,6 +11,8 @@ export const USER_ACTIONS = Object.freeze({
   unfollow: resourceAction('users', 'unfollow', modelId),
   block: resourceAction('users', 'block', modelId),
   unblock: resourceAction('users', 'unblock', modelId),
+  addToMessageAllowlist: resourceAction('users', 'addToMessageAllowlist', modelId),
+  removeFromMessageAllowlist: resourceAction('users', 'removeFromMessageAllowlist', modelId),
   getPosts: resourceAction('posts', 'byUser', modelId),
   iteratePosts: resourceAction('posts', 'iterateByUser', modelId),
   getLikedPosts: resourceAction('posts', 'likedByUser', modelId),

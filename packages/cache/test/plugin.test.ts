@@ -626,6 +626,33 @@ describe('управление и инвалидация', () => {
     expect(calls).toHaveLength(3);
   });
 
+  it.each(['clear', 'invalidate', 'reload'] as const)(
+    '%s защищает новый ответ от запоздалой загрузки при отключённой дедупликации',
+    async (action) => {
+      let release!: (response: Response) => void;
+      const oldResponse = new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+      const { itd, calls } = makeClient((url, _init, call) =>
+        call === 1 ? oldResponse : postFromUrl(url, call),
+      );
+      const cached = cache({ ttl: 60_000, operations: ['posts.get'], deduplicate: false });
+      itd.use(cached);
+
+      const stale = itd.posts.get('1');
+      await vi.waitFor(() => expect(calls).toHaveLength(1));
+      if (action === 'clear') cached.clear();
+      if (action === 'invalidate') cached.invalidate('posts.get');
+      const mode = action === 'reload' ? 'reload' : 'default';
+      const fresh = await itd.posts.get('1', { extensions: { cache: mode } });
+      release(json({ id: '1', content: 'старый' }));
+      expect((await stale).content).toBe('старый');
+      expect(fresh.content).toBe('ответ-2');
+      expect(await itd.posts.get('1')).toEqual(fresh);
+      expect(calls).toHaveLength(2);
+    },
+  );
+
   it('не возвращает в кэш чтение, начатое до invalidate()', async () => {
     let release!: (response: Response) => void;
     const oldResponse = new Promise<Response>((resolve) => {

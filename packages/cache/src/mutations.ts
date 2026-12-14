@@ -9,97 +9,73 @@ export interface CacheMutation {
   invalidates: MutationInvalidation;
   /** По умолчанию зависимые операции удаляются у всех аккаунтов общего экземпляра. */
   scope?: typeof CachePolicyScope.Account | undefined;
+  /** Общие ответы, которые меняются вместе с персональными данными. */
+  invalidatesForAll?: readonly CacheOperationId[];
 }
 
-const POST_CONTENT = [
+/** Все представления поста, включая счётчики и вложенные комментарии. */
+const POSTS = [
   'posts.list',
   'posts.get',
   'posts.byUser',
   'posts.likedByUser',
-  'posts.comments',
-  'posts.stats',
-  'comments.replies',
-  'hashtags.trending',
   'hashtags.posts',
   'search.all',
+] as const satisfies readonly CacheOperationId[];
+
+const POST_REACTIONS = [...POSTS, 'posts.stats'] as const satisfies readonly CacheOperationId[];
+const THREADS = [
+  'posts.comments',
+  'comments.replies',
+] as const satisfies readonly CacheOperationId[];
+const COMMENTS = [...POST_REACTIONS, ...THREADS] as const satisfies readonly CacheOperationId[];
+
+const POST_CONTENT = [
+  ...COMMENTS,
+  'hashtags.trending',
   'users.me',
   'users.get',
   'users.pins',
 ] as const satisfies readonly CacheOperationId[];
 
-const POST_REACTIONS = [
-  'posts.list',
-  'posts.get',
-  'posts.byUser',
-  'posts.likedByUser',
-  'posts.stats',
-  'hashtags.posts',
-  'search.all',
+/** Подписка и блокировка меняют доступ к публикациям закрытого профиля. */
+const FOLLOWING = [
+  ...COMMENTS,
+  'hashtags.trending',
+  'users.me',
+  'users.get',
+  'users.whoToFollow',
+  'users.followers',
+  'users.following',
+  'users.followStatus',
 ] as const satisfies readonly CacheOperationId[];
 
-const COMMENTS = [
-  'posts.list',
-  'posts.get',
-  'posts.comments',
-  'posts.stats',
-  'comments.replies',
-  'hashtags.posts',
-  'search.all',
-] as const satisfies readonly CacheOperationId[];
+const BLOCKS = [...FOLLOWING, 'users.blocked'] as const satisfies readonly CacheOperationId[];
+const PRIVACY = [...FOLLOWING, 'users.getPrivacy'] as const satisfies readonly CacheOperationId[];
 
 const PROFILE = [
-  'users.me',
-  'users.get',
+  ...PRIVACY,
   'users.checkUsername',
-  'users.whoToFollow',
   'users.topClans',
-  'users.followers',
-  'users.following',
   'users.blocked',
-  'users.getPrivacy',
+  'users.messageAllowlist',
   'users.pins',
-  'users.followStatus',
-  'posts.list',
-  'posts.get',
-  'posts.byUser',
-  'posts.likedByUser',
-  'posts.comments',
-  'comments.replies',
-  'hashtags.posts',
-  'search.all',
+  'notifications.list',
 ] as const satisfies readonly CacheOperationId[];
 
-const FOLLOWING = [
-  'users.me',
-  'users.get',
-  'users.whoToFollow',
-  'users.followers',
-  'users.following',
-  'users.followStatus',
-  'posts.list',
-  'posts.byUser',
-  'search.all',
-] as const satisfies readonly CacheOperationId[];
-
-const BLOCKS = [
-  'users.me',
-  'users.get',
-  'users.whoToFollow',
-  'users.followers',
-  'users.following',
-  'users.blocked',
-  'users.followStatus',
-  'posts.list',
-  'search.all',
-] as const satisfies readonly CacheOperationId[];
+/** Список принадлежит владельцу, а canMessage в его профиле видят отправители. */
+const MESSAGE_ALLOWLIST = {
+  invalidates: ['users.messageAllowlist'],
+  scope: CachePolicyScope.Account,
+  invalidatesForAll: ['users.get'],
+} as const satisfies Omit<CacheMutation, 'operationId'>;
 
 const PINS = [
   'users.me',
   'users.get',
   'users.pins',
-  'posts.list',
-  'posts.get',
-  'posts.byUser',
+  ...POSTS,
+  ...THREADS,
 ] as const satisfies readonly CacheOperationId[];
 
 const NOTIFICATIONS = [
@@ -236,20 +212,9 @@ const CACHE_MUTATIONS = Object.freeze([
   { operationId: 'users.unfollow', invalidates: FOLLOWING },
   { operationId: 'users.block', invalidates: BLOCKS },
   { operationId: 'users.unblock', invalidates: BLOCKS },
-  {
-    operationId: 'users.updatePrivacy',
-    invalidates: ['users.me', 'users.get', 'users.getPrivacy'],
-  },
-  {
-    operationId: 'users.addToMessageAllowlist',
-    invalidates: ['users.messageAllowlist'],
-    scope: CachePolicyScope.Account,
-  },
-  {
-    operationId: 'users.removeFromMessageAllowlist',
-    invalidates: ['users.messageAllowlist'],
-    scope: CachePolicyScope.Account,
-  },
+  { operationId: 'users.updatePrivacy', invalidates: PRIVACY },
+  { operationId: 'users.addToMessageAllowlist', ...MESSAGE_ALLOWLIST },
+  { operationId: 'users.removeFromMessageAllowlist', ...MESSAGE_ALLOWLIST },
   { operationId: 'users.setPin', invalidates: PINS },
   { operationId: 'users.removePin', invalidates: PINS },
 
@@ -384,6 +349,7 @@ const CACHE_MUTATIONS = Object.freeze([
 // результата не переписало каталог для всех остальных операций.
 for (const mutation of CACHE_MUTATIONS) {
   Object.freeze(mutation.invalidates);
+  if ('invalidatesForAll' in mutation) Object.freeze(mutation.invalidatesForAll);
   Object.freeze(mutation);
 }
 

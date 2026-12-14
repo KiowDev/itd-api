@@ -18,7 +18,7 @@ description: "Добавьте методы действий к моделям i
 npm install itd-api @itd-api/hydrate
 ```
 
-Требуется `itd-api >=0.13.0 <1.0.0`.
+Требуется `itd-api >=0.14.1 <1.0.0`.
 
 ## Начало работы
 
@@ -76,6 +76,10 @@ const wall = await author.getPosts({ limit: 20 });
 `getPosts()`, `getLikedPosts()`, `getFollowers()`, `getFollowing()` и их варианты `iterate…()`.
 `report()` отправляет жалобу на пользователя.
 
+`addToMessageAllowlist()` и `removeFromMessageAllowlist()` меняют список исключений для личных
+сообщений. Пользователи из `users.messageAllowlist()` и `users.iterateMessageAllowlist()`
+получают те же методы.
+
 `report()` у поста, комментария и пользователя сам подставляет тип и идентификатор объекта:
 
 ```ts
@@ -118,8 +122,10 @@ const [latest] = messages;
 await latest?.reply({ text: 'Привет!' });
 ```
 
-Сообщения из `messages()`, `messagesAround()` и `iterateMessages()` получают действия
-`reply()`, `edit()`, `markRead()`, `getReactions()`, `deleteForMe()` и `deleteForAll()`.
+Сообщения из `messages()`, `messagesAround()` и `iterateMessages()` получают методы
+`reply()`, `edit()`, `markRead()`, `deleteForMe()` и `deleteForAll()`.
+`markHeard()` отмечает голосовое сообщение прослушанным. При вызове `setReactions()`
+в поле `expectedVersion` указывается текущая версия `reactionVersion` из `getReactions()`.
 
 ### Город доставки
 
