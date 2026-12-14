@@ -3,6 +3,7 @@ import type { HeadConfig, PageData, SiteData } from 'vitepress';
 export const siteUrl = 'https://kiowdev.github.io/itd-api/';
 const imageUrl = new URL('og-image.png', siteUrl).href;
 const imageAlt = 'itd-api — неофициальный TypeScript SDK для итд.com';
+type SeoSite = Pick<SiteData, 'title' | 'titleTemplate' | 'head' | 'description' | 'lang'>;
 
 /** relativePath уже учитывает rewrites VitePress. */
 export function canonicalUrl(relativePath: string): string {
@@ -23,12 +24,15 @@ export function pageTitle(page: PageData, site: Pick<SiteData, 'title' | 'titleT
   return title === suffix.slice(3) ? title : `${title}${suffix}`;
 }
 
+function apiPackage(entry: string): string {
+  if (entry === 'core') return 'itd-api';
+  return entry === 'node' || entry === 'web' ? `itd-api/${entry}` : `@itd-api/${entry}`;
+}
+
 function generatedDescription(page: PageData): string | undefined {
   const match = page.relativePath.match(/^api\/generated\/([^/]+)\/(.*)\.md$/);
   if (!match) return;
-  const entry = match[1]!;
-  const packageName = entry === 'core' ? 'itd-api'
-    : entry === 'node' || entry === 'web' ? `itd-api/${entry}` : `@itd-api/${entry}`;
+  const packageName = apiPackage(match[1]!);
   if (match[2] === 'index') {
     return `${packageName} — справочник экспортов, типов и сигнатур TypeScript SDK для итд.com.`;
   }
@@ -41,7 +45,51 @@ function generatedDescription(page: PageData): string | undefined {
   return `${name} — ${kinds[kind!] ?? 'символ'} ${packageName}: описание и сигнатуры в TypeScript SDK для итд.com.`;
 }
 
-export function applySeo(page: PageData, site: Pick<SiteData, 'title' | 'titleTemplate' | 'head' | 'description'>): void {
+/** Путь по разделам документации без служебных каталогов TypeDoc. */
+function breadcrumbs(page: PageData, siteName: string, url: string) {
+  const path = page.relativePath;
+  const items = [{ name: siteName, item: siteUrl }];
+  const parent = (name: string, relativePath: string) => {
+    if (path !== relativePath) items.push({ name, item: canonicalUrl(relativePath) });
+  };
+  const [section, entry, child] = path.split('/');
+  if (section === 'api') {
+    parent('API', 'api/index.md');
+    if (entry === 'generated' && child) {
+      parent(apiPackage(child), `api/generated/${child}/index.md`);
+    }
+  } else if (section === 'packages') {
+    parent('Пакеты', 'packages/index.md');
+    if (entry && child) parent(`@itd-api/${entry}`, `packages/${entry}.md`);
+  } else if (section === 'reference') {
+    parent('Справочник', 'reference/index.md');
+  } else {
+    parent('Руководства', 'guides/index.md');
+  }
+  items.push({ name: page.title || siteName, item: url });
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, ...item })),
+  };
+}
+
+/** JSON-LD для главной, оглавлений и отдельных статей документации. */
+function structuredData(page: PageData, site: SeoSite, url: string): HeadConfig {
+  const website = { '@type': 'WebSite', name: site.title, url: siteUrl, inLanguage: site.lang };
+  const name = page.title || site.title;
+  const collection = /^(guides|reference|packages|api|api\/generated\/[^/]+)\/index\.md$/.test(page.relativePath);
+  const data = url === siteUrl ? website : {
+    '@type': collection ? 'CollectionPage' : 'WebPage',
+    name, url, inLanguage: site.lang, isPartOf: website,
+    mainEntity: collection ? undefined : { '@type': 'TechArticle', headline: name },
+    breadcrumb: breadcrumbs(page, site.title, url),
+  };
+  // Заголовки и описания могут содержать HTML, включая закрывающий тег script.
+  const json = JSON.stringify({ '@context': 'https://schema.org', ...data, description: page.description });
+  return ['script', { type: 'application/ld+json' }, json.replace(/</g, '\\u003c')];
+}
+
+export function applySeo(page: PageData, site: SeoSite): void {
   if (page.relativePath === '404.md' || page.isNotFound) return;
   const localHead: HeadConfig[] = page.frontmatter.head ?? [];
   const existing = [...site.head, ...localHead];
@@ -58,6 +106,9 @@ export function applySeo(page: PageData, site: Pick<SiteData, 'title' | 'titleTe
   page.frontmatter.description = description;
   const title = pageTitle(page, site);
   const url = canonicalUrl(page.relativePath);
+  if (!existing.some(([tag, attrs]) => tag === 'script' && attrs.type === 'application/ld+json')) {
+    localHead.push(structuredData(page, site, url));
+  }
   add(['link', { rel: 'canonical', href: url }]);
   for (const [property, content] of Object.entries({
     'og:type': 'website', 'og:site_name': 'itd-api', 'og:locale': 'ru_RU',

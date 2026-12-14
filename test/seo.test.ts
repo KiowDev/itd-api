@@ -2,7 +2,7 @@ import type { HeadConfig, PageData } from 'vitepress';
 import { describe, expect, it } from 'vitest';
 import { applySeo, canonicalUrl, pageTitle } from '../guides/web/seo';
 
-const site = { title: 'itd-api', description: 'Общее описание', head: [] };
+const site = { title: 'itd-api', lang: 'ru-RU', description: 'Общее описание', head: [] };
 const page = (relativePath: string, title = 'Пример'): PageData => ({
   relativePath,
   filePath: relativePath,
@@ -11,6 +11,18 @@ const page = (relativePath: string, title = 'Пример'): PageData => ({
   headers: [],
   frontmatter: {},
 });
+
+function jsonLd(data: PageData): string {
+  applySeo(data, site);
+  const head: HeadConfig[] = data.frontmatter.head;
+  const scripts = head.filter(
+    ([tag, attrs]) => tag === 'script' && attrs.type === 'application/ld+json',
+  );
+  expect(scripts).toHaveLength(1);
+  const json = scripts[0]?.[2];
+  if (!json) throw new Error(`Нет JSON-LD для ${data.relativePath}`);
+  return json;
+}
 
 describe('метаданные документации', () => {
   it.each([
@@ -74,5 +86,50 @@ describe('метаданные документации', () => {
     const missing = page('404.md');
     applySeo(missing, site);
     expect(missing.frontmatter.head).toBeUndefined();
+  });
+
+  it('описывает сайт на главной и оглавление в разделе', () => {
+    const home = JSON.parse(jsonLd(page('index.md')));
+    expect(home).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: site.title,
+      url: canonicalUrl('index.md'),
+      inLanguage: site.lang,
+    });
+    expect(home.breadcrumb).toBeUndefined();
+    const section = JSON.parse(jsonLd(page('reference/index.md')));
+    expect(section['@type']).toBe('CollectionPage');
+    expect(section.breadcrumb.itemListElement).toHaveLength(2);
+    expect(section.mainEntity).toBeUndefined();
+  });
+
+  it.each([
+    ['quickstart/index.md', ['guides/index.md']],
+    ['reference/itd-events/yatz.md', ['reference/index.md']],
+    ['packages/testing/server.md', ['packages/index.md', 'packages/testing.md']],
+    ['api/generated/core/classes/ItdClient.md', ['api/index.md', 'api/generated/core/index.md']],
+  ] as const)('строит навигацию для %s', (path, parents) => {
+    const data = page(path);
+    const schema = JSON.parse(jsonLd(data));
+    expect(schema.mainEntity).toEqual({ '@type': 'TechArticle', headline: data.title });
+    expect(schema.description).toBe(data.description);
+    expect(schema.breadcrumb.itemListElement).toEqual(
+      ['index.md', ...parents, path].map((source, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: expect.any(String),
+        item: canonicalUrl(source),
+      })),
+    );
+  });
+
+  it('экранирует HTML в JSON-LD и сохраняет ручную разметку', () => {
+    const data = page('reference/client.md', '</script><script>');
+    const json = jsonLd(data);
+    expect(json).not.toContain('<');
+    expect(JSON.parse(json).name).toBe(data.title);
+    data.frontmatter.head = [['script', { type: 'application/ld+json' }, '{}']];
+    expect(jsonLd(data)).toBe('{}');
   });
 });

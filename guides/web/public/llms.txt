@@ -1,11 +1,12 @@
 # itd-api
 
-> An unofficial JavaScript and TypeScript SDK for the API of the итд.com social network. It supports Node.js 18+, browsers, Bun, Deno, and React Native, and ships as both ESM and CommonJS with complete TypeScript types.
+> An unofficial JavaScript and TypeScript SDK for the ITD (ИТД, итд.com) social network. It supports Node.js 18+, browsers, Bun, Deno, and React Native, and ships as both ESM and CommonJS with complete TypeScript types.
 
-The linked documentation is written in Russian. Start with the guides and the curated API reference for explanations and working examples. Use the generated TSDoc API to verify exact signatures and exports. Do not confuse the `itd-api` SDK with the official итд.com API or website: this project is not affiliated with итд.com (https://xn--d1ah4a.com).
+The documentation is in Russian. The guides and API reference cover usage and examples. The generated TSDoc reference lists exact signatures and exports.
 
 ## Getting Started
 
+- [Documentation](https://kiowdev.github.io/itd-api/): Russian documentation for the SDK and its packages.
 - [Project README](https://raw.githubusercontent.com/KiowDev/itd-api/main/README.md): SDK overview, installation, minimal example, features, packages, and compatibility.
 - [Quick Start](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/quickstart/README.md): installation, the first request, authenticated clients, publishing, pagination, and error handling.
 - [Guide Index](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/README.md): a task-oriented map of the documentation.
@@ -32,8 +33,8 @@ The linked documentation is written in Russian. Start with the guides and the cu
 - [Posts](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/posts.md): `itd.posts`, feeds, publishing, reactions, reposts, polls, and post comments.
 - [Comments](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/comments.md): `itd.comments`, replies, and comment actions.
 - [Notifications](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/notifications.md): `itd.notifications`, listing, unread counts, read markers, and settings.
-- [Chats](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/chats.md): `itd.chats`, direct messages, history, reactions, and read markers.
-- [Files](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/files.md): `itd.files`, media upload and deletion.
+- [Chats](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/chats.md): `itd.chats`, messages, history, reactions, attachments, read markers, and WebSocket events.
+- [Files](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/files.md): `itd.files`, buffered and streaming uploads, attachments, and file deletion.
 - [Search and Discovery](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/discovery.md): `itd.search`, `itd.hashtags`, trends, recommendations, clans, and the portal.
 - [Notification Events](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/events.md): `itd.notifications.events`, event streams, composers, routers, and transports.
 - [Platform](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/platform.md): `itd.platform`, app versions, changelog, announcements, and service status.
@@ -49,12 +50,12 @@ The linked documentation is written in Russian. Start with the guides and the cu
 - [Data Models](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/models.md): API responses including `Post`, `Comment`, `Profile`, `Notification`, and `Attachment`.
 - [Enums](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/enums.md): SDK enums and their values.
 - [Errors](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/errors.md): the `ItdError` hierarchy, error codes, and predicate functions.
-- [Builders](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/builders.md): `post()`, `comment()`, `poll()`, `report()`, `markup()`, and `renderSpans()`.
+- [Builders](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/builders.md): `post()`, `comment()`, `message()`, `poll()`, `report()`, `markup()`, `messageMarkup()`, and `renderSpans()`.
 - [Pagination](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/pagination.md): `Page<T>`, `Paginator<T>`, and iteration with `for await`.
 - [Request Pipeline](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/request-pipeline.md): operations, network attempts, authentication, plugins, retries, and queues.
 - [Rate Limits](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/rate-limits.md): buckets, pacing, and how the client reacts to server limits.
 - [Sessions and Storage](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/storage.md): `ItdSession`, storage adapters, and platform-specific entry points.
-- [API Endpoints](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/endpoints.md): HTTP protocols, authentication, support status, and verification dates for operations.
+- [API Endpoints](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/endpoints.md): routes, SDK methods, parameters, results, authentication, and verification dates.
 
 ## Additional Packages
 
@@ -67,13 +68,45 @@ The linked documentation is written in Russian. Start with the guides and the cu
 - [@itd-api/crypto](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/crypto.md): hidden messages and content encryption through a plugin.
 - [@itd-api/testing](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing.md): operation mocks, scripted responses, an in-memory API server, and controlled time.
 
+## Package Guides
+
+- [Chat bot configuration](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/configuration.md): command prefixes, queues, checkpoints, and custom context.
+- [Chat bot handlers](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/handlers.md): commands, message filters, and event subscriptions.
+- [Chat bot actions](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/actions.md): replies, files, forwarding, and reactions.
+- [Chat bot routing](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/routing.md): modules, chat-specific handlers, and routing errors.
+- [Chat bot state](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/state.md): session keys, storage, and persistence between messages.
+- [Chat bot runtime](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/runtime.md): resuming after a restart, queue processing, and error handling.
+- [Chat bot rate limits](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/chat-bot/extras.md): `RateLimiter` for incoming commands and events.
+- [Testing SDK operations](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing/operations.md): `createMockOperations()`, scripted results, call history, and fixtures.
+- [Testing HTTP requests](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing/http.md): `createMockFetch()`, route matching, request assertions, and API errors.
+- [In-memory API server](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing/server.md): `createMockServer()`, multiple clients, snapshots, resets, and custom routes.
+- [Mock server data](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing/data.md): `seed`, relationships, access permissions, and supported operations.
+- [Testing timeouts and retries](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing/time.md): `createTestClock()` and controlled delays.
+- [Testing events](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/web/packages/testing/events.md): `waitForUpdate()`, notifications, messages, and reconnection.
+
+## ITD Event Modules
+
+Examples of `ClientFeature` modules for special events on итд.com.
+
+- [YATZ 2026](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/yatz.md): voting sessions and ballots.
+- [Хеллоуин](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/halloween.md): ghosts, transformed posts, candy, and pumpkins.
+- [Алиса AI](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/alice-ai.md): event tasks, leaderboard, profiles, and shop.
+- [ЕПЭПЮ 2026](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/epepuy.md): exam, offline results, and drawing gallery.
+- [Pixel Battle](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/pixel-battle.md): canvas updates and the binary WebSocket protocol.
+
 ## Exact TSDoc Signatures
 
 - [Generated API Overview](https://kiowdev.github.io/itd-api/api/): purpose of the generated reference and its entry points.
 - [itd-api](https://kiowdev.github.io/itd-api/api/generated/core/): public classes, functions, interfaces, and types from the main package and the `itd-api/rest` and `itd-api/events` entry points.
 - [itd-api/node](https://kiowdev.github.io/itd-api/api/generated/node/): Node-specific file storage and file sources.
 - [itd-api/web](https://kiowdev.github.io/itd-api/api/generated/web/): browser session storage adapters.
-- [Additional Package APIs](https://kiowdev.github.io/itd-api/api/): generated signatures for `@itd-api/captcha`, `proxy`, `cache`, `hydrate`, `chat-bot`, `crypto`, and `testing`.
+- [@itd-api/captcha API](https://kiowdev.github.io/itd-api/api/generated/captcha/)
+- [@itd-api/proxy API](https://kiowdev.github.io/itd-api/api/generated/proxy/)
+- [@itd-api/cache API](https://kiowdev.github.io/itd-api/api/generated/cache/)
+- [@itd-api/hydrate API](https://kiowdev.github.io/itd-api/api/generated/hydrate/)
+- [@itd-api/chat-bot API](https://kiowdev.github.io/itd-api/api/generated/chat-bot/)
+- [@itd-api/crypto API](https://kiowdev.github.io/itd-api/api/generated/crypto/)
+- [@itd-api/testing API](https://kiowdev.github.io/itd-api/api/generated/testing/)
 
 ## Optional
 
