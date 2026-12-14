@@ -94,8 +94,7 @@ export interface PhoneFlowResume extends PhoneDelivery {
  * Служебный mode ответа сервера не переносится; результат различается по step/accessToken.
  */
 export type PhoneLoginResult =
-  | { step: PhoneLoginStep; flowToken: string }
-  | { accessToken: string };
+  { step: PhoneLoginStep; flowToken: string } | { accessToken: string };
 
 /** Доступность исходящего звонка для начатой проверки номера. */
 export interface PhoneReverseOptions {

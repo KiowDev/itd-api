@@ -3,8 +3,7 @@ import type { QueryParams } from '../../core/url.js';
 
 /** Идентификаторы операций транспорта уведомлений. */
 export type EventOperationId =
-  | 'events.notifications.poll.updates'
-  | 'events.notifications.poll.unread';
+  'events.notifications.poll.updates' | 'events.notifications.poll.unread';
 
 /** Запрос транспорта к конвейеру клиента. */
 export interface EventRequestInput {

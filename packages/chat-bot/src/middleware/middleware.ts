@@ -15,8 +15,7 @@ export interface ChatMiddlewareObj<C extends ChatContext = ChatContext> {
 
 /** Функция или объект промежуточного обработчика. */
 export type ChatMiddlewareLike<C extends ChatContext = ChatContext> =
-  | ChatMiddleware<C>
-  | ChatMiddlewareObj<C>;
+  ChatMiddleware<C> | ChatMiddlewareObj<C>;
 
 /** Преобразует возвращаемое значение обработчика в контракт EventComposer. @internal */
 export function adaptMiddleware<C extends ChatContext>(

@@ -1,4 +1,4 @@
-import { parse as parseSetCookie, splitCookiesString } from 'set-cookie-parser';
+import { parseSetCookie } from 'set-cookie-parser';
 import { originOf } from './url.js';
 
 /** Cookie, сохранённая в jar. Запись неизменяема: копии jar делят её по ссылке. */
@@ -103,10 +103,7 @@ export class CookieJar {
   setFromResponse(url: string, response: Response): void {
     const headers = response.headers as Headers & { getSetCookie?: () => string[] };
 
-    const raw =
-      typeof headers.getSetCookie === 'function'
-        ? headers.getSetCookie()
-        : splitCookiesString(headers.get('set-cookie') ?? '');
+    const raw = headers.getSetCookie?.() ?? headers.get('set-cookie') ?? '';
 
     if (raw.length > 0) this.setFromStrings(url, raw);
   }
@@ -121,8 +118,8 @@ export class CookieJar {
     this.setFromStrings(url, [`${name}=${value}; Path=${path}`]);
   }
 
-  /** Сохраняет cookie из готовых строк `Set-Cookie`. */
-  setFromStrings(url: string, setCookieStrings: string[]): void {
+  /** Сохраняет cookie из отдельных заголовков `Set-Cookie` или одной склеенной строки. */
+  setFromStrings(url: string, setCookieStrings: string | string[]): void {
     const origin = originOf(url);
     if (!origin) return;
 

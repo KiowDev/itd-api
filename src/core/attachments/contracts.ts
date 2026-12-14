@@ -86,13 +86,7 @@ export interface UrlFileOptions extends FileStreamOptions {
 
 /** Файл для загрузки. Голый поток не принимается, потому что его нельзя повторить. */
 export type FileInput =
-  | Blob
-  | ArrayBuffer
-  | Uint8Array
-  | FileContent
-  | UrlFile
-  | LazyFile
-  | StreamFile;
+  Blob | ArrayBuffer | Uint8Array | FileContent | UrlFile | LazyFile | StreamFile;
 
 /** Настройки фабрики пользовательского потока. */
 export interface FromStreamOptions extends Omit<FileStreamOptions, 'mode'> {

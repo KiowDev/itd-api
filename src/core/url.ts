@@ -2,12 +2,7 @@ import { ItdConfigError } from './errors.js';
 
 /** Значение параметра запроса. `undefined` и `null` в строку не попадают. */
 export type QueryValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | readonly (string | number | boolean)[];
+  string | number | boolean | null | undefined | readonly (string | number | boolean)[];
 
 /** Параметры строки запроса. */
 export type QueryParams = Record<string, QueryValue>;

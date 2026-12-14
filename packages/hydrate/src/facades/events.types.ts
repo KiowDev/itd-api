@@ -59,9 +59,7 @@ export type HydratedNotificationFilter<T extends NotificationType = Notification
 
 /** Краткая или объектная форма фильтра гидратированных уведомлений. */
 export type HydratedNotificationSelector<T extends NotificationType = NotificationType> =
-  | T
-  | readonly T[]
-  | HydratedNotificationFilter<T>;
+  T | readonly T[] | HydratedNotificationFilter<T>;
 
 /** Значение события гидратированного потока. */
 export type HydratedNotificationEventsEvent<K extends keyof NotificationEventsMap> =

@@ -41,7 +41,7 @@ markdown.core.ruler.before('inline', 'deepwiki_references', (state) => {
 markdown.renderer.rules.link_open = (tokens, index, options, _env, renderer) => {
   const token = tokens[index];
   if (!token) return '';
-  const href = token.attrGet('href');
+  const href = token.attrGet('href')?.toString();
   if (href?.startsWith('/') && !href.startsWith('//')) {
     token.attrSet('href', `https://deepwiki.com${href.replace(/^\/wiki\//, '/')}`);
   }

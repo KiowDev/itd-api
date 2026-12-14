@@ -281,9 +281,7 @@ export function resolvePost(input: PostInput): CreatePostData {
 
 /** Что принимает `posts.update`: объект, билдер поста или функция-настройщик. */
 export type PostUpdateInput =
-  | UpdatePostInput
-  | PostBuilder
-  | ((builder: PostBuilder) => PostBuilder | UpdatePostInput);
+  UpdatePostInput | PostBuilder | ((builder: PostBuilder) => PostBuilder | UpdatePostInput);
 
 function validatePostUpdate(input: CreatePostInput | UpdatePostInput): UpdatePostInput {
   if (!input || typeof input !== 'object') {

@@ -14,13 +14,11 @@ import type { EventContext, NotificationEventContext } from './updates.js';
 
 /** Функция или объект промежуточного обработчика для {@link EventComposer}. */
 export type EventMiddlewareLike<C extends EventContext = NotificationEventContext> =
-  | EventMiddleware<C>
-  | EventMiddlewareObject<C>;
+  EventMiddleware<C> | EventMiddlewareObject<C>;
 
 /** Один или несколько промежуточных обработчиков ветки. */
 export type EventMiddlewareGroup<C extends EventContext = NotificationEventContext> =
-  | EventMiddlewareLike<C>
-  | readonly EventMiddlewareLike<C>[];
+  EventMiddlewareLike<C> | readonly EventMiddlewareLike<C>[];
 
 /** Синхронное или асинхронное условие ветвления. */
 export type EventFilter<C extends EventContext = NotificationEventContext> = (

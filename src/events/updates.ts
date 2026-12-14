@@ -55,9 +55,7 @@ export interface UnknownNotificationUpdate {
 
 /** Данные, проходящие через промежуточные обработчики потока. */
 export type NotificationEventsUpdate =
-  | NotificationUpdate
-  | UnreadCountUpdate
-  | UnknownNotificationUpdate;
+  NotificationUpdate | UnreadCountUpdate | UnknownNotificationUpdate;
 
 /** Тип нормализованного обновления потока. */
 export type NotificationUpdateType = NotificationEventsUpdate['type'];
@@ -114,9 +112,7 @@ export interface NotificationEventFilter<T extends NotificationType = Notificati
 
 /** Краткая или объектная форма фильтра уведомлений. */
 export type NotificationEventSelector<T extends NotificationType = NotificationType> =
-  | T
-  | readonly T[]
-  | NotificationEventFilter<T>;
+  T | readonly T[] | NotificationEventFilter<T>;
 
 /** Проверяет форму фильтра уведомлений. */
 export function validateNotificationSelector(selector: unknown): void {
