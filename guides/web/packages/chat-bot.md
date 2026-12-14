@@ -5,6 +5,8 @@ description: "Как написать чат-бота для ИТД и науч�
 
 # @itd-api/chat-bot
 
+[![Версия @itd-api/chat-bot в npm](https://img.shields.io/npm/v/%40itd-api%2Fchat-bot?logo=npm)](https://www.npmjs.com/package/@itd-api/chat-bot)
+
 Библиотека для создания ботов в чатах ИТД.
 
 ## Установка

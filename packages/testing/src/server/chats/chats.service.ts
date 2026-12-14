@@ -177,9 +177,12 @@ export class ChatService {
     if (!advanceReadPosition(view, id)) return;
     const self = this.#users.get(view.self.userId);
     const other = this.#users.get(view.other.userId);
-    if (previous === id || !self || !other || blocked(self, other))
+    if (previous === id || !self || !other || blocked(self, other)) {
       this.events.publish(view, { type: 'chat_settings' });
-    else this.#changed(view, { type: 'messages_read', userId: view.self.userId, messageId: id });
+      return;
+    }
+    view.chat.readReceipts.set(view.self.userId, id);
+    this.#changed(view, { type: 'messages_read', userId: view.self.userId, messageId: id });
   }
 
   /** Повтор с тем же клиентским ID от одного отправителя возвращает прежнее сообщение. */
@@ -280,6 +283,7 @@ export class ChatService {
       }
       view.chat.activity.set(member.userId, { latest: undefined, unread: 0 });
       member.readMessageId = null;
+      view.chat.readReceipts.delete(member.userId);
       member.markedUnread = false;
       if (remove) member.deleted = true;
     }

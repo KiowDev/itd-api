@@ -85,6 +85,8 @@ it('различает подписку и заявку, закрывает за
   expect((await carol.posts.get(repost.id)).originalPost).toBeNull();
   expect((await carol.search.all('закрыто')).hashtags).toEqual([]);
   expect(await carol.posts.stats([post.id])).toEqual([]);
+  await bob.comments.reply(comment.id, (reply) => reply.content('Закрытый ответ').replyTo(CAROL));
+  expect(await carol.notifications.count()).toBe(0);
   await expect(carol.posts.get(post.id)).rejects.toMatchObject({ status: 404 });
   await expect(carol.posts.comment(post.id, 'x')).rejects.toMatchObject({ status: 404 });
   await expect(carol.comments.like(comment.id)).rejects.toMatchObject({ status: 404 });
@@ -180,6 +182,10 @@ it('после блокировки не передаёт изменения и 
   ).rejects.toMatchObject({ status: 403 });
   await alice.chats.markRead(chatId, messageId);
   expect((await bob.chats.updates(eventSeq)).events).toEqual([]);
+  expect((await alice.chats.get(chatId)).myReadMessageId).toBe(messageId);
+  expect((await bob.chats.get(chatId)).otherReadMessageId).toBeNull();
+  expect((await bob.chats.messages(chatId)).readCursors).not.toHaveProperty(ALICE);
+  expect((await bob.chats.list()).chats[0]?.otherReadMessageId).toBeNull();
 });
 
 it('выбирает выданный значок и не раскрывает дату награды и личные настройки', async () => {

@@ -16,6 +16,15 @@ async function settleUntil(condition: () => boolean): Promise<void> {
 }
 
 describe('createMockFetch', () => {
+  it('выдаёт каждому параллельному запросу свой разовый ответ', async () => {
+    const mock = createMockFetch()
+      .get('/test', new Response('первый'))
+      .get('/test', new Response('второй'));
+    const read = async () => (await mock.fetch('https://mock.itd.test/test')).text();
+    expect(await Promise.all([read(), read()])).toEqual(['первый', 'второй']);
+    mock.assertDone();
+  });
+
   it('выдаёт последовательность ответов и управляет повторами клиента', async () => {
     const clock = createTestClock('2026-08-01T10:00:00Z');
     const mock = createMockFetch({ clock });

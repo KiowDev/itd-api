@@ -34,7 +34,10 @@ export interface MockChatSeed {
 }
 
 /** Настройки участника в снимке сервера. */
-export type MockChatParticipantSnapshot = Readonly<ChatParticipant>;
+export type MockChatParticipantSnapshot = Readonly<Required<MockChatParticipantSeed>> & {
+  /** Участник удалил диалог у себя. */
+  readonly deleted: boolean;
+};
 
 /** Сообщение в снимке сервера, включая данные о пересылке и видимости. */
 export interface MockChatMessageSnapshot {
@@ -75,6 +78,8 @@ export interface ChatRecord {
   messages: ChatMessageRecord[];
   /** Только сообщения с вложениями, общие для обоих участников. */
   withAttachments: Set<ChatMessageRecord>;
+  /** Последняя позиция чтения, переданная собеседнику до возможной блокировки. */
+  readReceipts: Map<string, string>;
   activity: Map<string, ChatActivity>;
   positions: Map<string, number>;
   clientMessages: Map<string, ChatMessageRecord>;
@@ -86,7 +91,7 @@ export interface ChatActivity {
   unread: number;
 }
 
-/** Ссылка на исходное сообщение и его автора, сохраняемая при пересылке. */
+/** Ссылка на исходное сообщение и его автора, сохраняемая при пересылке. @inline */
 export interface ForwardSource {
   chatId: string;
   messageId: string;

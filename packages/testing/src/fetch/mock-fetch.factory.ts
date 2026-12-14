@@ -55,7 +55,7 @@ export function createMockFetch(options: CreateMockFetchOptions = {}): MockFetch
     const request = new Request(input, init);
     const method = request.method.toUpperCase();
     const url = new URL(request.url);
-    let selected: RegisteredRoute | undefined;
+    let responder: MockResponder | undefined;
     let params: Readonly<Record<string, string>> = {};
 
     for (const candidate of routes) {
@@ -63,7 +63,10 @@ export function createMockFetch(options: CreateMockFetchOptions = {}): MockFetch
       if (!available) continue;
       const match = matchRoute(candidate.compiled, method, url.pathname);
       if (!match) continue;
-      selected = candidate;
+      // Занимаем ответ до чтения тела, пока другой запрос не выбрал тот же маршрут.
+      const index = Math.min(candidate.calls, candidate.responders.length - 1);
+      responder = candidate.responders[index];
+      candidate.calls++;
       params = match.params;
       break;
     }
@@ -72,15 +75,11 @@ export function createMockFetch(options: CreateMockFetchOptions = {}): MockFetch
     const recorded = recordRequest(parsed, ++sequence, clock.now());
     requests.push(recorded);
 
-    if (!selected) {
+    if (!responder) {
       unhandled.push(recorded);
       throw new UnhandledRequestError(request);
     }
 
-    const index = Math.min(selected.calls, selected.responders.length - 1);
-    selected.calls += 1;
-    const responder = selected.responders[index];
-    if (!responder) throw new UnhandledRequestError(request);
     return respond(responder, parsed);
   };
 

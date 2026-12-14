@@ -1,18 +1,24 @@
 import type { ChatUpdate, EventContext, NotificationEventContext } from 'itd-api';
 import type { WaitForUpdateOptions } from './events.types.js';
 
-/** Поток, передающий контекст обновления обработчику. */
+/** Поток, передающий контекст обновления обработчику. @inline */
 type UpdateStream<C> = { onUpdate(handler: (context: C) => void | Promise<void>): () => void };
 
-/** Канал, передающий само обновление подписчикам события `update`. */
+/** Канал, передающий само обновление подписчикам события `update`. @inline */
 type UpdateChannel<T> = { on(event: 'update', handler: (update: T) => void): () => void };
 
-/** Дожидается первого подходящего контекста потока. */
+/**
+ * Возвращает первое обновление, подходящее под условие `predicate`, вместе с его контекстом.
+ * @param stream Поток с методом `onUpdate`, например `itd.notifications.events`.
+ */
 export function waitForUpdate<C extends EventContext = NotificationEventContext>(
   stream: UpdateStream<C>,
   options?: WaitForUpdateOptions<C>,
 ): Promise<C>;
-/** Дожидается обновления канала, включая события, восстановленные после обрыва. */
+/**
+ * Дожидается обновления канала, включая события, восстановленные после обрыва.
+ * @param stream Канал событий `itd.chats.events`.
+ */
 export function waitForUpdate(
   stream: UpdateChannel<ChatUpdate>,
   options?: WaitForUpdateOptions<ChatUpdate>,

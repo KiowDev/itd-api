@@ -31,6 +31,7 @@ export function createChat(id: string, [first, second]: MockChatSeed['participan
     participants: [participant(first), participant(second)],
     messages: [],
     withAttachments: new Set(),
+    readReceipts: new Map(),
     activity: new Map(),
     positions: new Map(),
     clientMessages: new Map(),

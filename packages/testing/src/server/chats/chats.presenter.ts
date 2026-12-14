@@ -27,7 +27,7 @@ export function chatSummary(view: ChatView, { latest, unread } = chatActivity(vi
     is_muted: self.isMuted,
     is_request: self.isRequest,
     my_read_message_id: self.readMessageId,
-    other_read_message_id: other.readMessageId,
+    other_read_message_id: chat.readReceipts.get(other.userId) ?? null,
     last_message: latest
       ? {
           id: latest.id,
@@ -75,16 +75,18 @@ export function historyMessage(view: ChatView, message: ChatMessageRecord) {
 
 /** Формирует страницу истории с позициями чтения обоих участников. */
 export function chatHistory(view: ChatView, page: HistoryPage, eventSeq: number) {
-  const cursors = Object.fromEntries(
-    view.chat.participants
-      .filter((member) => member.readMessageId)
-      .map((member) => [member.userId, { message_id: member.readMessageId }]),
-  );
+  const { self, other, chat } = view;
+  const otherRead = chat.readReceipts.get(other.userId);
+  const myLastRead = self.readMessageId ? { message_id: self.readMessageId } : null;
+  const cursors = {
+    ...(myLastRead && { [self.userId]: myLastRead }),
+    ...(otherRead && { [other.userId]: { message_id: otherRead } }),
+  };
   return {
     messages: page.items.map((message) => historyMessage(view, message)),
     event_seq: eventSeq,
     read_cursors: cursors,
-    my_last_read: cursors[view.self.userId] ?? null,
+    my_last_read: myLastRead,
     has_older: page.hasOlder,
     has_newer: page.hasNewer,
     target_message_id: page.around,

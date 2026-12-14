@@ -49,6 +49,29 @@ it('возвращает стабильные ссылки для одинако
   expect(comment.attachments?.map(({ url }) => url)).toEqual(urls);
 });
 
+it('не занимает ID готовых вложений при обычной и частичной загрузке', async () => {
+  const { server, alice } = setup();
+  const { id } = await alice.users.me();
+  const seed = {
+    users: [{ id, username: 'alice' }, { id: BOB }],
+    chats: [
+      {
+        participants: [{ userId: id }, { userId: BOB }] as const,
+        messages: [
+          { senderId: id, text: '', attachments: [{ fileId: 'mock-file-2', url: '/old' }] },
+        ],
+      },
+    ],
+  };
+  server.reset(seed);
+  await alice.posts.create({ attachmentIds: ['mock-file-1'] });
+  expect((await alice.files.upload(image)).id).toBe('mock-file-3');
+  expect((await alice.chats.uploadFile(image)).fileId).toBe('mock-file-4');
+  server.reset();
+  expect((await alice.files.upload(image)).id).toBe('mock-file-1');
+  expect((await alice.chats.uploadFile(image)).fileId).toBe('mock-file-3');
+});
+
 it('возвращает вложения комментариев и ответов при повторном чтении', async () => {
   const { alice, bob } = setup();
   const post = await alice.posts.create({ content: 'Пост' });

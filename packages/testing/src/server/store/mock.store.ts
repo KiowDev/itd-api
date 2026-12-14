@@ -51,6 +51,8 @@ export class MockStore {
   readonly #chatIds = new IdSequence((value) => `chat-${value}`);
   readonly #messageIds = new IdSequence((value) => `message-${value}`);
   #seededMessageIds = new Set<string>();
+  readonly #fileIds = new IdSequence((value) => `mock-file-${value}`);
+  readonly #reservedFileIds = new Set<string>();
   readonly #uploadIds = new IdSequence((value) => `upload-${value}`);
   readonly #shopOrderNumbers = new IdSequence((value) => `SHOP-${String(value).padStart(6, '0')}`);
 
@@ -84,6 +86,16 @@ export class MockStore {
     return this.#messageIds.next((id) => this.#seededMessageIds.has(id));
   }
 
+  /** Вложения с готовыми ID и загрузки используют одно пространство имён. */
+  reserveFileId(id: string): void {
+    if (id.startsWith('mock-file-')) this.#reservedFileIds.add(id);
+  }
+
+  /** Общая последовательность для обычной загрузки и загрузки по частям. */
+  nextFileId(): string {
+    return this.#fileIds.next((id) => this.#reservedFileIds.has(id));
+  }
+
   /** Номер загрузки не переиспользуется после её завершения. */
   nextUploadId(): string {
     return this.#uploadIds.next((id) => this.chatUploads.has(id));
@@ -102,6 +114,18 @@ export class MockStore {
     this.#seededNotificationIds = new Set(contents.notifications.map(({ id }) => id));
     this.chats = contents.chats;
     this.files.clear();
+    this.#fileIds.reset(1);
+    this.#reservedFileIds.clear();
+    for (const records of [this.posts, this.comments]) {
+      for (const { attachments } of records.values()) {
+        for (const file of attachments) this.reserveFileId(file.id);
+      }
+    }
+    for (const chat of this.chats.byId.values()) {
+      for (const { attachments } of chat.withAttachments) {
+        for (const file of attachments) this.reserveFileId(file.fileId);
+      }
+    }
     this.chatUploads.clear();
     this.#uploadIds.reset(1);
     this.#seededMessageIds = contents.seededMessageIds;

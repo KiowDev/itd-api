@@ -136,14 +136,17 @@ export class CommentService {
       content,
       attachments,
     });
-    this.#notifications.notify({
-      recipientId: replyToUserId,
-      type: NotificationType.CommentReply,
-      actorId: author.profile.id,
-      entityId: reply.id,
-      parentEntityId: parent.postId,
-      preview: reply.content,
-    });
+    // В уведомлении есть текст ответа, а адресат мог потерять доступ к записи.
+    if (this.#posts.isActive(parent.postId, target)) {
+      this.#notifications.notify({
+        recipientId: replyToUserId,
+        type: NotificationType.CommentReply,
+        actorId: author.profile.id,
+        entityId: reply.id,
+        parentEntityId: parent.postId,
+        preview: reply.content,
+      });
+    }
     this.#posts.notifyMentions(reply);
     return reply;
   }

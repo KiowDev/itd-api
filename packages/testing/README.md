@@ -1,10 +1,10 @@
 # @itd-api/testing
 
-Сценарные ответы, сервер API в памяти, заготовки данных и управляемые события для
-тестирования [`itd-api`](https://github.com/KiowDev/itd-api) без сетевых запросов.
+Библиотека для тестирования приложений и плагинов на [`itd-api`](https://github.com/KiowDev/itd-api)
+без сети и реального аккаунта.
 
 [Руководство](https://kiowdev.github.io/itd-api/packages/testing) ·
-[API из TSDoc](https://kiowdev.github.io/itd-api/api/generated/testing/)
+[Справочник методов и типов](https://kiowdev.github.io/itd-api/api/generated/testing/)
 
 ## Установка
 
@@ -15,9 +15,13 @@ npm install --save-dev @itd-api/testing
 
 Требуется `itd-api >=0.14.0 <1.0.0`.
 
-## Сервер с состоянием
+## Сервер в памяти
+
+`createMockServer()` хранит данные между запросами. Клиенты одного сервера видят
+изменения друг друга. Параметр `as` принимает ID пользователя или его текущее имя.
 
 ```ts
+import { strict as assert } from 'node:assert';
 import { ItdClient } from 'itd-api';
 import { createMockServer } from '@itd-api/testing';
 
@@ -36,20 +40,24 @@ const bob = new ItdClient(server.clientOptions({ as: 'bob' }));
 const post = await alice.posts.create({ content: 'Проверяем сценарий' });
 await bob.posts.like(post.id);
 
-expect((await alice.posts.get(post.id)).likesCount).toBe(1);
+assert.equal((await alice.posts.get(post.id)).likesCount, 1);
+await Promise.all([alice.close(), bob.close()]);
 ```
 
-Оба клиента работают с одним состоянием. Сервер поддерживает профили и значки, смену имени,
-деактивацию аккаунта, приватность, блокировки, подписки, ленты и стены. Для записей доступны
-разметка, вложения, закрепление, опросы, статистика, репосты, комментарии, ответы и реакции.
-Также доступны хэштеги, поиск, настройки уведомлений, личные чаты с событиями, выборка
-вложений по категориям, отметки прослушивания и магазин.
-`as` принимает `id` или текущее имя пользователя.
-Для магазина `seed` принимает `shopProducts` и `shopOrders`.
-Неизвестный маршрут возвращает статус `501` с кодом `MOCK_ROUTE_NOT_IMPLEMENTED`.
-Некорректные связи и повторяющиеся идентификаторы в `seed` отклоняются до изменения состояния.
+Начальные данные задаются в `seed`. Сервер проверяет уникальность ID и связи между объектами.
+`server.snapshot()` возвращает независимую копию данных, а `server.reset()` восстанавливает
+исходное состояние.
 
-## Сценарный fetch
+Сервер поддерживает профили и подписки, ленты, записи, опросы, комментарии, реакции,
+хэштеги, поиск, уведомления, личные сообщения, вложения и магазин.
+Для неизвестного маршрута сервер возвращает `501` с кодом `MOCK_ROUTE_NOT_IMPLEMENTED`.
+
+[Данные и возможности сервера](https://kiowdev.github.io/itd-api/packages/testing/data)
+
+## HTTP-запросы и ошибки
+
+`createMockFetch()` позволяет задать ответ для каждого запроса.
+В примере клиент после ошибки `503` повторяет запрос и получает профиль.
 
 ```ts
 import { ItdClient } from 'itd-api';
@@ -61,19 +69,25 @@ mock.get('/api/users/me', [
   apiResponse(userFixture()),
 ]);
 
-const itd = new ItdClient({ fetch: mock.fetch, auth: 'test-token' });
+const itd = new ItdClient({
+  fetch: mock.fetch,
+  auth: 'test-token',
+  retry: { attempts: 2, baseDelay: 10, jitter: 0 },
+});
 await itd.users.me();
 mock.assertDone();
+await itd.close();
 ```
 
-Маршруты принимают параметры вида `/api/posts/:postId`. Обработчик получает разобранные
-query-параметры, заголовки, JSON, `FormData`, текст и двоичное тело. История в
-`mock.requests` скрывает токены, cookie, пароли, OTP и токены капчи.
-`sseResponse()` создаёт настоящий поток Server-Sent Events для проверки SSE-разбора.
+Маршрут может содержать параметры пути, например `/api/posts/:postId`.
+Обработчик получает параметры пути и запроса, заголовки и тело запроса.
+В истории `mock.requests` скрыты токены, cookie, пароли и одноразовые коды.
+`sseResponse()` создаёт поток Server-Sent Events для проверки разбора событий.
 
-## Моки логических операций
+## Подмена методов
 
-Когда HTTP-детали не являются предметом теста, подменяйте стабильный `operationId`:
+`createMockOperations()` подменяет результат метода SDK без HTTP-запроса.
+В примере `users.me()` возвращает профиль с именем `alice`.
 
 ```ts
 import { ItdClient } from 'itd-api';
@@ -84,14 +98,19 @@ const itd = new ItdClient({ auth: 'test-token' }).use(mock);
 
 await itd.users.me();
 mock.assertDone();
+await itd.close();
 ```
 
-Такая заглушка завершает логическую операцию до повторов, авторизации и транспорта. Для проверки `401`,
-повторов, заголовков и сериализации по-прежнему используйте `createMockFetch()`.
+`mock.assertDone()` проверяет, что все обязательные ответы использованы
+и каждый вызов соответствует заданной операции.
 
 ## Управляемое время и события
 
+`createTestClock()` позволяет управлять временем в тесте. `MockEventTransport`
+имитирует события потока уведомлений, например изменение счётчика непрочитанных.
+
 ```ts
+import { ItdClient } from 'itd-api';
 import { createTestClock, MockEventTransport } from '@itd-api/testing';
 
 const clock = createTestClock('2026-08-01T10:00:00Z');
@@ -109,7 +128,8 @@ await transport.waitForConnection(0);
 transport.unreadCount(3);
 await stream.drain();
 
-await clock.advanceBy(1_000); // повторы, тайм-ауты и переподключение без реального ожидания
+await itd.close();
 ```
 
-Подробнее: [руководство по testing](https://kiowdev.github.io/itd-api/packages/testing).
+[Время и повторы](https://kiowdev.github.io/itd-api/packages/testing/time) ·
+[События](https://kiowdev.github.io/itd-api/packages/testing/events)

@@ -31,7 +31,9 @@ export class FileService {
   #resolve(fileId: string): ChatAttachment {
     const record = this.#store.files.get(fileId);
     if (record?.deleted) throw MockDomainError.notFound('Файл удалён');
-    return record?.attachment ?? { fileId, url: fileUrl(fileId) };
+    if (record) return record.attachment;
+    this.#store.reserveFileId(fileId);
+    return { fileId, url: fileUrl(fileId) };
   }
 
   /** Сохраняет порядок вложений поста или комментария. */
@@ -54,7 +56,7 @@ export class FileService {
 
   /** Генерирует одну ссылку на загрузку, общую для всех последующих чтений. */
   #save(ownerId: string, metadata: Omit<ChatAttachment, 'fileId' | 'url'>): ChatAttachment {
-    const fileId = `mock-file-${this.#store.files.size + 1}`;
+    const fileId = this.#store.nextFileId();
     const attachment = { ...metadata, fileId, url: fileUrl(fileId) };
     this.#store.files.set(fileId, { ownerId, attachment, deleted: false });
     return attachment;

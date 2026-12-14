@@ -146,7 +146,19 @@ const packagesSidebar = [
         ],
       },
       { text: '@itd-api/crypto', link: '/packages/crypto' },
-      { text: '@itd-api/testing', link: '/packages/testing' },
+      {
+        text: '@itd-api/testing',
+        link: '/packages/testing',
+        collapsed: true,
+        items: [
+          { text: 'Подмена методов и тестовые данные', link: '/packages/testing/operations' },
+          { text: 'HTTP-запросы и ошибки', link: '/packages/testing/http' },
+          { text: 'Сервер в памяти', link: '/packages/testing/server' },
+          { text: 'Данные и возможности сервера', link: '/packages/testing/data' },
+          { text: 'Время и повторы', link: '/packages/testing/time' },
+          { text: 'События', link: '/packages/testing/events' },
+        ],
+      },
     ],
   },
   {

@@ -66,10 +66,11 @@ export function buildChats(
       appendMessage(chat, messageId, item, time);
       seededMessageIds.add(messageId);
     }
-    for (const { readMessageId } of chat.participants) {
+    for (const { userId, readMessageId } of chat.participants) {
       if (readMessageId !== null && !chat.positions.has(readMessageId)) {
         throw new MockServerSeedError(`Неизвестная позиция чтения ${readMessageId} в чате ${id}`);
       }
+      if (readMessageId !== null) chat.readReceipts.set(userId, readMessageId);
     }
     chats.save(chat);
   }
