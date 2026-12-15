@@ -9,13 +9,14 @@ import { defineBuiltInOperation } from '../domain/operations.js';
 import type { UserId, UserRef } from '../models/common.js';
 import type { Clan } from '../models/platform.js';
 import type {
+  BlockedUser,
   FollowResult,
   MessageAllowlistMembership,
   MessageAllowlistUser,
   MyProfile,
   PinsResult,
   PrivacySettings,
-  PublicProfile,
+  PublicProfileResult,
   UsernameAvailability,
   UserSummary,
 } from '../models/users.js';
@@ -30,17 +31,20 @@ import {
   readPagedPage,
 } from './pagination.js';
 
-const userListOperation = <TId extends BuiltInOperationId>(id: TId) =>
-  pageOperation<UserSummary, TId>(id, (body) =>
-    readPagedPage<UserSummary>(body, 'users', 'followers', 'following', 'blocked'),
+/**
+ * Основное поле списка — `users`. Если сервер называет массив по имени списка,
+ * тот же разбор страницы сохраняет `pagination` и тип записи конкретной операции.
+ */
+const userListOperation = <T>(id: BuiltInOperationId) =>
+  pageOperation<T>(id, (body) =>
+    readPagedPage<T>(body, 'users', 'followers', 'following', 'blocked'),
   );
-const USERS_FOLLOWERS = userListOperation('users.followers');
-const USERS_FOLLOWING = userListOperation('users.following');
-const USERS_BLOCKED = userListOperation('users.blocked');
+const USERS_FOLLOWERS = userListOperation<UserSummary>('users.followers');
+const USERS_FOLLOWING = userListOperation<UserSummary>('users.following');
+const USERS_BLOCKED = userListOperation<BlockedUser>('users.blocked');
 const USER_LIST_OPERATIONS = {
   'users.followers': USERS_FOLLOWERS,
   'users.following': USERS_FOLLOWING,
-  'users.blocked': USERS_BLOCKED,
 } as const;
 const USERS_CHECK_USERNAME = defineBuiltInOperation<UsernameAvailability>(
   'users.checkUsername',
@@ -62,7 +66,7 @@ const USERS_PINS = defineBuiltInOperation<PinsResult>('users.pins', (body) => ({
 const USERS_ME = passthroughOperation<MyProfile>('users.me');
 const USERS_UPDATE_ME = passthroughOperation<MyProfile>('users.updateMe');
 const USERS_CREATE_PROFILE = passthroughOperation<MyProfile>('users.createProfile');
-const USERS_GET = passthroughOperation<PublicProfile>('users.get');
+const USERS_GET = passthroughOperation<PublicProfileResult>('users.get');
 const USERS_FOLLOW = passthroughOperation<FollowResult>('users.follow');
 const USERS_FOLLOW_STATUS = passthroughOperation<Record<string, boolean>>('users.followStatus');
 const USERS_GET_PRIVACY = passthroughOperation<PrivacySettings>('users.getPrivacy');
@@ -145,12 +149,12 @@ export class UsersResource extends BaseResource {
   }
 
   /**
-   * Списки пользователей: подписчики, подписки, заблокированные.
+   * Подписчики и подписки используют одну схему пагинации. Метод выбирает операцию
+   * и один раз строит путь с проверенным идентификатором или именем пользователя.
    *
-   * Путь приходит в параметрах — так один описатель обслуживает все три эндпоинта. Имена
-   * полей перечислены с запасом: списки приходят под `users`, но альтернативное имя ничего
-   * не стоит и спасает, если эндпоинт назовёт список по-своему. `page` уходит в запрос, хотя
-   * сервер его сейчас не читает (см. {@link followers}): когда починят — заработает само.
+   * Параметр `page` передаётся для обоих списков. Сервер учитывает его только для
+   * своего профиля. У чужого профиля перебор заканчивается по `hasMore: false`
+   * на первой странице (см. {@link followers}).
    */
   readonly #userList = this.paginated<
     UserSummary,
@@ -166,13 +170,25 @@ export class UsersResource extends BaseResource {
     mode: PaginationMode.Page,
   });
 
-  readonly #messageAllowlist = this.paginated<MessageAllowlistUser, MessageAllowlistParams>({
-    operation: USERS_MESSAGE_ALLOWLIST,
-    path: () => '/api/users/me/message-allowlist',
-    query: ({ limit }) => ({ limit }),
-    start: ({ page }) => (page !== undefined ? { page } : {}),
-    mode: PaginationMode.Page,
-  });
+  /**
+   * У списков текущего аккаунта путь фиксирован. Тип записи берётся из операции,
+   * чтобы при переборе сохранялись `blockedAt` у блокировок и `addedAt` у исключений.
+   */
+  #ownList<T>(operation: OperationContract<Page<T>, BuiltInOperationId>, path: string) {
+    return this.paginated<T, UserListParams>({
+      operation,
+      path: () => path,
+      query: ({ limit }) => ({ limit }),
+      start: ({ page }) => (page !== undefined ? { page } : {}),
+      mode: PaginationMode.Page,
+    });
+  }
+
+  readonly #blocked = this.#ownList(USERS_BLOCKED, '/api/users/me/blocked');
+  readonly #messageAllowlist = this.#ownList(
+    USERS_MESSAGE_ALLOWLIST,
+    '/api/users/me/message-allowlist',
+  );
 
   /** Загружает свой профиль — с подпиской и признаком подтверждённого телефона. */
   me(options: RequestOptions = {}): Promise<MyProfile> {
@@ -229,17 +245,19 @@ export class UsersResource extends BaseResource {
   }
 
   /**
-   * Загружает профиль пользователя.
+   * Загружает профиль пользователя. Поле `id` содержит UUID, даже если профиль
+   * запрошен по имени.
    *
-   * @param user UUID **или** имя пользователя — подходит и то, и другое
+   * @param user UUID или имя пользователя
+   * @returns Полный профиль или сокращённый при блокировке.
    *
-   * @example
+   * @example Для публикации на стене нужен UUID
    * ```ts
-   * const profile = await itd.users.get('nowkie');
-   * await itd.posts.create({ content: 'привет', wallRecipientId: profile.id });
+   * const { id } = await itd.users.get('nowkie');
+   * await itd.posts.create({ content: 'привет', wallRecipientId: id });
    * ```
    */
-  get(user: UserRef, options: RequestOptions = {}): Promise<PublicProfile> {
+  get(user: UserRef, options: RequestOptions = {}): Promise<PublicProfileResult> {
     return this.http.execute(USERS_GET, {
       path: `/api/users/${encodePathSegment(user, 'user')}`,
       ...options,
@@ -408,17 +426,20 @@ export class UsersResource extends BaseResource {
     });
   }
 
-  /** Загружает заблокированных пользователей. Параметры — как у {@link followers}. */
-  blocked(params: UserListParams = {}, options: RequestOptions = {}): Promise<Page<UserSummary>> {
-    return this.#userPage('users.blocked', '/api/users/me/blocked', params, options);
+  /**
+   * Загружает страницу пользователей, заблокированных текущим аккаунтом.
+   * В каждой записи {@link BlockedUser} поле `blockedAt` содержит время блокировки.
+   */
+  blocked(params: UserListParams = {}, options: RequestOptions = {}): Promise<Page<BlockedUser>> {
+    return this.#blocked.list(params, options);
   }
 
-  /** Перебирает заблокированных. Параметры — как у {@link followers}. */
+  /** Перебирает записи {@link blocked}, начиная со страницы `params.page` (по умолчанию с первой). */
   iterateBlocked(
     params: UserListParams = {},
     options: PaginationOptions = {},
-  ): Paginator<UserSummary> {
-    return this.#userPaginator('users.blocked', '/api/users/me/blocked', params, options);
+  ): Paginator<BlockedUser> {
+    return this.#blocked.iterate(params, options);
   }
 
   /** Загружает настройки приватности. */

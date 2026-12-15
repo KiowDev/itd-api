@@ -39,9 +39,9 @@ it('закрепляет запись только на стене владел�
   await expect(bob.posts.pin(recent.id)).rejects.toMatchObject({ status: 403 });
   expect(await alice.posts.pin(recent.id)).toEqual({ success: true, pinnedPostId: recent.id });
   expect(await alice.posts.unpin('seed')).toEqual({ success: true, pinnedPostId: recent.id });
-  expect((await bob.users.get(ALICE)).pinnedPostId).toBe(recent.id);
+  expect(await bob.users.get(ALICE)).toMatchObject({ pinnedPostId: recent.id });
   await alice.posts.remove(recent.id);
-  expect((await bob.users.get(ALICE)).pinnedPostId).toBeNull();
+  expect(await bob.users.get(ALICE)).toMatchObject({ pinnedPostId: null });
   await expect(alice.posts.pin(recent.id)).rejects.toMatchObject({ status: 404 });
   expect(await alice.posts.unpin('seed')).toEqual({ success: true, pinnedPostId: null });
 });

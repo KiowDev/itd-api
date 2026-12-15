@@ -90,7 +90,7 @@ for await (const post of itd.posts.iterate({ limit: 20 })) {
 | `remove()`, `restore()`, `post.unrepost()` | `void` |
 | `get…()` коллекций: `getComments()`, `getReplies()`, `getPosts()`, `getFollowers()` и другие | `HydratedPage` гидратированных моделей |
 | `iterate…()` коллекций | `HydratedPaginator` гидратированных моделей |
-| `user.get()` | `HydratedUser<PublicProfile>` |
+| `user.get()` | `HydratedUser<PublicProfileResult>` |
 | `user.follow()` | `FollowResult` |
 | `notification.markRead()` | число непрочитанных |
 | `report()` | `Report` |

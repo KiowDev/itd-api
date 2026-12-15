@@ -61,9 +61,9 @@ createProfile(input: { username: string; displayName: string; avatar?: string })
 ## Чужие профили
 
 ```ts
-get(user: UserRef): Promise<PublicProfile>
+get(user: UserRef): Promise<PublicProfileResult>
 ```
-Профиль пользователя по UUID или имени. См. [`PublicProfile`](./models.md#publicprofile).
+Профиль по UUID или имени пользователя. См. [`PublicProfile`](./models.md#publicprofile).
 
 ```ts
 checkUsername(username: string): Promise<UsernameAvailability>
@@ -106,6 +106,10 @@ iterateFollowing(user: UserRef, params?: UserListParams): Paginator<UserSummary>
 
 ## Блокировки
 
+При блокировке `users.get()` возвращает сокращённый профиль без `bio` и `createdAt`.
+Если текущий аккаунт заблокировал пользователя (`isBlockedByMe`), счётчики скрыты.
+При обратной блокировке (`isBlockedByThem`) они доступны.
+
 ```ts
 block(user: UserRef): Promise<void>
 unblock(user: UserRef): Promise<void>
@@ -113,10 +117,10 @@ unblock(user: UserRef): Promise<void>
 Блокирует / снимает блокировку.
 
 ```ts
-blocked(params?: UserListParams): Promise<Page<UserSummary>>
-iterateBlocked(params?: UserListParams): Paginator<UserSummary>
+blocked(params?: UserListParams): Promise<Page<BlockedUser>>
+iterateBlocked(params?: UserListParams): Paginator<BlockedUser>
 ```
-Заблокированные пользователи. Ограничения листания те же, что у `followers`.
+Список заблокированных пользователей. В каждой записи `blockedAt` содержит дату и время блокировки в формате ISO 8601.
 
 ## Приватность
 

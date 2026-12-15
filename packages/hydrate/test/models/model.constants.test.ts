@@ -3,6 +3,7 @@ import type {
   Attachment,
   Author,
   AuthUser,
+  BlockedUser,
   Comment,
   CommentReplyTo,
   Hashtag,
@@ -10,7 +11,7 @@ import type {
   Notification,
   OriginalPost,
   Post,
-  PublicProfile,
+  PublicProfileResult,
   QrLoginTarget,
   ShopDeliveryCity,
   UserSummary,
@@ -31,7 +32,15 @@ type ActionConflicts<Raw, K extends ModelKind> = Raw extends unknown
   ? Extract<keyof Raw, keyof ModelActions[K]>
   : never;
 
-type Users = Author | Actor | UserSummary | MyProfile | PublicProfile | AuthUser | CommentReplyTo;
+type Users =
+  | Author
+  | Actor
+  | UserSummary
+  | BlockedUser
+  | MyProfile
+  | PublicProfileResult
+  | AuthUser
+  | CommentReplyTo;
 
 type Post_ = typeof ModelKind.Post;
 type User_ = typeof ModelKind.User;

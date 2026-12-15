@@ -1,9 +1,11 @@
 import {
+  type BlockedUser,
   type CommentUpdateResult,
   ItdClient,
   type LikeResult,
   type Post,
   type PublicProfile,
+  type PublicProfileResult,
   type TelemetryBatch,
   type ViewTracker,
 } from 'itd-api';
@@ -31,7 +33,15 @@ describe('HydratedClient', () => {
 
       expectTypeOf(post).toEqualTypeOf<HydratedPost>();
       expectTypeOf(refreshed).toEqualTypeOf<HydratedPost>();
-      expectTypeOf(profile).toEqualTypeOf<HydratedUser<PublicProfile>>();
+      expectTypeOf(profile).toEqualTypeOf<HydratedUser<PublicProfileResult>>();
+      expectTypeOf(profile.bio?.trim()).toEqualTypeOf<string | undefined>();
+      expectTypeOf(profile.followersCount).toEqualTypeOf<number | undefined>();
+      if (!profile.isBlockedByMe && !profile.isBlockedByThem) {
+        expectTypeOf(profile).toEqualTypeOf<HydratedUser<PublicProfile>>();
+      }
+      expectTypeOf(client.users.iterateBlocked()).toEqualTypeOf<
+        HydratedPaginator<HydratedUser<BlockedUser>>
+      >();
       expectTypeOf(replies.items[0]).toEqualTypeOf<HydratedComment | undefined>();
       expectTypeOf(client.posts.iterate()).toEqualTypeOf<HydratedPaginator<HydratedPost>>();
       expectTypeOf(client.telemetry.startView({ vs: 'view' })).toEqualTypeOf<ViewTracker>();

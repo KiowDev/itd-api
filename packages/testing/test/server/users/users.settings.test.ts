@@ -157,7 +157,7 @@ it('блокировка имеет приоритет над исключени
   await expect(alice.comments.reply(comment.id, 'Ответ')).rejects.toMatchObject({ status: 404 });
   await alice.users.unblock(BOB);
   expect((await alice.users.blocked()).items).toEqual([]);
-  expect((await alice.users.get(BOB)).isFollowing).toBe(false);
+  expect(await alice.users.get(BOB)).toMatchObject({ isFollowing: false });
   expect((await alice.posts.comments(other.id)).items).toHaveLength(1);
   await expect(alice.users.block(ALICE)).rejects.toMatchObject({ status: 400 });
 });

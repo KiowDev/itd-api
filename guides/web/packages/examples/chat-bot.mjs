@@ -18,7 +18,7 @@ bot.hears(/^Сколько подписчиков у @?([a-z0-9_]+)[?!.]?$/iu, a
   const [, username] = ctx.match;
   try {
     const profile = await ctx.itd.users.get(username.toLowerCase(), { signal: ctx.signal });
-    return ctx.reply(`Подписчиков у @${profile.username}: ${profile.followersCount}`);
+    return ctx.reply(`Подписчиков у @${profile.username}: ${profile.followersCount ?? '—'}`);
   } catch (error) {
     if (isItdNotFoundError(error)) return ctx.reply(`Пользователь @${username} не найден.`);
     throw error;
@@ -36,7 +36,7 @@ bot.command(['информация', 'инфорация'], async (ctx) => {
   const profile = await ctx.itd.users.get(senderId, { signal: ctx.signal });
   const reply = message(
     `${profile.displayName} (@${profile.username})\n` +
-      `Подписчики: ${profile.followersCount}\n` +
+      `Подписчики: ${profile.followersCount ?? '—'}\n` +
       `Сообщений боту: ${counts.get(senderId) ?? 0}`,
   );
 

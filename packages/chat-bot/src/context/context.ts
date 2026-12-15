@@ -15,7 +15,7 @@ import {
   isBuilder,
   type MessageBuilder,
   type MessageInput,
-  type PublicProfile,
+  type PublicProfileResult,
   type RequestOptions,
   type SendChatMessageInput,
 } from 'itd-api';
@@ -98,7 +98,7 @@ export class ChatContext<Client extends ChatBotClient = ChatBotClient> {
   getSender(
     options?: RequestOptions,
   ): Promise<Awaited<ReturnType<NonNullable<NonNullable<Client['users']>['get']>>> | undefined>;
-  async getSender(options?: RequestOptions): Promise<PublicProfile | undefined> {
+  async getSender(options?: RequestOptions): Promise<PublicProfileResult | undefined> {
     const { senderId } = this;
     const users = this.itd.users;
     const get = users?.get;

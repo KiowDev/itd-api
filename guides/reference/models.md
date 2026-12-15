@@ -122,7 +122,7 @@ interface AuthState {
 
 ### PublicProfile
 
-Чужой профиль — ответ `itd.users.get()`.
+Профиль пользователя из `itd.users.get()`. При [блокировке](./users.md#блокировки) часть полей скрыта.
 
 ```ts
 interface PublicProfile extends UserBase {
@@ -141,7 +141,8 @@ interface PublicProfile extends UserBase {
   lastSeen: LastSeen | null;             // null — в сети либо время скрыто
 }
 
-type Profile = MyProfile | PublicProfile;
+type PublicProfileResult = PublicProfile | BlockedByMeProfile | BlockedByThemProfile;
+type Profile = MyProfile | PublicProfileResult;
 isMyProfile(profile): profile is MyProfile   // различает их
 ```
 

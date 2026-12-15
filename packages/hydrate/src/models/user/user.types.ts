@@ -6,7 +6,7 @@ import type { HydratedModel } from '../model.types.js';
 
 /** Действия над пользователем. Идентификатор пользователя подставляется автоматически. */
 export interface HydratedUserActions {
-  /** Загружает полный профиль. */
+  /** Загружает профиль пользователя по его ID. */
   readonly get: ResourceAction<'users', 'get'>;
   /** Подписывается на пользователя. */
   readonly follow: ResourceAction<'users', 'follow'>;
