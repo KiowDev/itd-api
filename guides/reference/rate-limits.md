@@ -36,11 +36,11 @@ description: "Ограничения частоты API итд.com: бакеты
 уже ушедшие в сеть, когда остаток обнуляется. `smooth` резко снижает вероятность отказа,
 но и он опирается на оценку.
 
-При `rateLimit: false` лестницы нет: `429` повторяет обычная политика `retry` с учётом
-`Retry-After` в пределах `maxDelay` и `attempts`.
-
 Пауза `react` — `60000 / limit` — это нижняя оценка: столько нужно серверу, чтобы вернуть
 одну единицу квоты при линейном восстановлении.
+
+`retryDelays: []` отключает повторы после `429`, сохраняя паузу очереди.
+`rateLimit: false` отключает очередь, и повторами управляет `retry`.
 
 ## Настройка
 
@@ -152,7 +152,7 @@ const accounts = new ItdAccounts({ storage, rateLimitScope: 'account' });
 | `auth.refresh` | `auth.refresh` | 25 |
 | `auth.qr` | `auth.qrStart`, `auth.qrScan`, `auth.qrApprove`, `auth.qrReject` | 40 |
 | `auth.qrClaim` | `auth.qrClaim` | 300 |
-| `users` | `users.me`, `users.get`, `users.checkUsername`, `users.whoToFollow`, `users.topClans`, `users.followers`, `users.following`, `users.blocked`, `users.getPrivacy`, `users.pins` | 40 |
+| `users` | `users.me`, `users.get`, `users.checkUsername`, `users.whoToFollow`, `users.topClans`, `users.followers`, `users.following`, `users.blocked`, `users.getPrivacy`, `users.messageAllowlist`, `users.pins` | 40 |
 | `users.updateMe` | `users.updateMe` | 3 |
 | `users.follow` | `users.follow`, `users.unfollow` | 7 |
 | `feed` | `posts.list` | 90 |

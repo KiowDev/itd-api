@@ -13,11 +13,11 @@ export interface RetryOptions {
   attempts?: number | undefined;
   /** Базовая пауза в мс, удваивается с каждой попыткой. По умолчанию 500. */
   baseDelay?: number | undefined;
-  /** Верхняя граница паузы в мс. По умолчанию 30000. */
+  /** Максимальная пауза с учётом разброса, в мс. По умолчанию 30000. */
   maxDelay?: number | undefined;
   /** Доля случайного разброса паузы, 0…1. По умолчанию 0.3. */
   jitter?: number | undefined;
-  /** Своя логика: вернуть `true`, чтобы повторить. Заменяет семантическое правило операции. */
+  /** Заменяет решение о повторе. При `true` сохраняются ограничения `Retry-After` и `maxDelay`. */
   shouldRetry?:
     | ((error: unknown, attempt: number, context: RetryDecisionContext) => boolean)
     | undefined;
@@ -101,8 +101,10 @@ export interface RateLimitOptions {
    * Паузы перед повторами при ответе `429`, мс.
    * По умолчанию `[1000, 5000, 30000, 60000, 90000]`.
    *
-   * После последней ступени {@link ItdRateLimitError} пробрасывается вызывающему коду.
-   * От `retry.attempts` не зависит: `retry: false` лестницу не отключает.
+   * Пауза сервера заменяет очередную ступень. Если ступени закончились или пауза превышает
+   * наибольшую из них, клиент возвращает {@link ItdRateLimitError}.
+   * `[]` отключает повторы, но очередь по-прежнему соблюдает паузу сервера.
+   * Настройки `retry` на эти повторы не влияют.
    */
   retryDelays?: readonly number[] | undefined;
 }

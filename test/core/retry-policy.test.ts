@@ -102,10 +102,10 @@ describe('расчёт паузы', () => {
     expect(scheduler(apiError(500), 3, policy(RetrySafety.Safe))).toBe(2000);
   });
 
-  it('не превышает maxDelay', () => {
+  it('не превышает maxDelay даже при максимальном разбросе', () => {
     const scheduler = createRetryScheduler(
       retryOptions({ attempts: 20, baseDelay: 1000, maxDelay: 3000 }),
-      noJitter,
+      () => 1,
     );
 
     expect(scheduler(apiError(500), 10, policy(RetrySafety.Safe))).toBe(3000);
@@ -153,6 +153,16 @@ describe('своя логика повторов', () => {
 
     // Обычно 404 не повторяется — но своя логика имеет приоритет.
     expect(scheduler(apiError(404), 1, policy(RetrySafety.Unsafe))).toBe(500);
+  });
+
+  it('после shouldRetry учитывает Retry-After в пределах maxDelay', () => {
+    const scheduler = createRetryScheduler(
+      retryOptions({ shouldRetry: () => true, maxDelay: 5000 }),
+    );
+    const request = policy(RetrySafety.Unsafe);
+
+    expect(scheduler(apiError(503, { 'Retry-After': '5' }), 1, request)).toBe(5000);
+    expect(scheduler(apiError(503, { 'Retry-After': '6' }), 1, request)).toBeUndefined();
   });
 
   it('shouldRetry может запретить повтор', () => {

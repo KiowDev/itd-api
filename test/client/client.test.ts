@@ -1630,6 +1630,24 @@ describe('общее поведение клиента', () => {
     ]);
   });
 
+  it('чтение списка исключений обновляет квоту users и сохраняет квоту default', async () => {
+    const { itd } = makeClient(
+      [
+        json({ version: '1.0.0' }, { headers: { 'X-RateLimit-Limit': '150' } }),
+        json({ users: [], pagination: {} }, { headers: { 'X-RateLimit-Limit': '40' } }),
+      ],
+      { rateLimit: {} },
+    );
+    await using client = itd;
+    await client.platform.version();
+    await client.users.messageAllowlist();
+
+    expect(client.rateLimitState()).toMatchObject([
+      { bucket: 'default', limit: 150 },
+      { bucket: 'users', limit: 40 },
+    ]);
+  });
+
   it('сохраняет квоту при смене токена и отменяет ожидание при смене аккаунта', async () => {
     vi.useFakeTimers();
     try {
@@ -1819,6 +1837,66 @@ describe('общее поведение клиента', () => {
     await itd.posts.list();
 
     expect(mock.callCount).toBe(2);
+  });
+
+  it.each([
+    { source: 'Retry-After', headers: { 'Retry-After': '1' }, retryDelays: [2000], retry: true },
+    { source: 'retryDelays', headers: {}, retryDelays: [1000], retry: true },
+    { source: 'без повторов', headers: { 'Retry-After': '1' }, retryDelays: [], retry: false },
+    { source: 'сверх лимита', headers: { 'Retry-After': '1' }, retryDelays: [500], retry: false },
+  ])(
+    'при 429 ставит бакет на паузу до освобождения слота ($source)',
+    async ({ headers, retryDelays, retry }) => {
+      vi.useFakeTimers();
+      try {
+        const { itd, mock } = makeClient(
+          (_, index) => (index === 0 ? json({}, { status: 429, headers }) : json({ id: 'ok' })),
+          { rateLimit: { concurrency: 1, retryDelays } },
+        );
+        await using client = itd;
+        const first = client.posts.get('1');
+        const result = retry ? first : expect(first).rejects.toMatchObject({ status: 429 });
+        const second = client.posts.get('2');
+        await vi.advanceTimersByTimeAsync(999);
+        expect(mock.callCount).toBe(1);
+        await client.users.me();
+        expect(mock.callCount).toBe(2);
+        await vi.advanceTimersByTimeAsync(1);
+        await Promise.all([result, second]);
+        expect(mock.callCount).toBe(retry ? 4 : 3);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('учитывает retry_after в секундах и сохраняет паузу после последней попытки', async () => {
+    vi.useFakeTimers();
+    try {
+      const onRetry = vi.fn();
+      const { itd, mock } = makeClient(
+        [
+          json({ error: { code: 'RATE_LIMIT_EXCEEDED', retry_after: 59 } }, { status: 429 }),
+          json({}, { status: 429, headers: { 'Retry-After': '1' } }),
+          json({ id: 'ok' }),
+        ],
+        { rateLimit: { retryDelays: [60_000] }, hooks: { onRetry } },
+      );
+      await using client = itd;
+      const first = expect(client.posts.get('1')).rejects.toMatchObject({ status: 429 });
+      await vi.advanceTimersByTimeAsync(58_999);
+      expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ delay: 59_000 }));
+      expect(mock.callCount).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await first;
+      const second = client.posts.get('2');
+      await vi.advanceTimersByTimeAsync(999);
+      expect(mock.callCount).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await second;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('при 429 идёт по лестнице пауз, а не по экспоненте', async () => {

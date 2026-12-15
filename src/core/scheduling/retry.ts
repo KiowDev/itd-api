@@ -93,8 +93,6 @@ function isTerminal(error: unknown): boolean {
  * собственного признака retryable и повторяемости тела.
  */
 function isRetryable(error: unknown, policy: RetryPolicy): boolean {
-  if (isTerminal(error) || !policy.bodyReplayable) return false;
-
   // Неизвестное runtime-значение (например, из JavaScript без типов) должно вести себя
   // консервативно, а не случайно разрешать повтор unsafe-операции.
   const repeatableOperation =
@@ -125,7 +123,7 @@ function backoffDelay(
   const capped = Math.min(exponential, options.maxDelay);
   const spread = capped * options.jitter * (random() * 2 - 1);
 
-  return Math.max(0, Math.round(capped + spread));
+  return Math.min(options.maxDelay, Math.max(0, Math.round(capped + spread)));
 }
 
 /**
@@ -143,13 +141,10 @@ export function createRetryScheduler(
     if (retryAttempt >= options.attempts) return undefined;
     if (isTerminal(error) || !policy.bodyReplayable) return undefined;
 
-    if (options.shouldRetry) {
-      return options.shouldRetry(error, retryAttempt, policy)
-        ? backoffDelay(retryAttempt, options, random)
-        : undefined;
-    }
-
-    if (!isRetryable(error, policy)) return undefined;
+    const retry = options.shouldRetry
+      ? options.shouldRetry(error, retryAttempt, policy)
+      : isRetryable(error, policy);
+    if (!retry) return undefined;
 
     if (error instanceof ItdApiError && error.retryAfter !== undefined) {
       return error.retryAfter > options.maxDelay ? undefined : error.retryAfter;

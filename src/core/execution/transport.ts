@@ -91,7 +91,8 @@ export interface TransportDeps {
 interface RateLimitRejection {
   readonly extension?: true;
   readonly useRetryDelay?: boolean;
-  readonly target: RateLimitPauseTarget;
+  /** Без специальной области приостанавливается очередь запроса. */
+  readonly target: RateLimitPauseTarget | undefined;
   readonly waitUntil: number | undefined;
 }
 
@@ -286,26 +287,30 @@ export class Transport {
       let observeAfterBody: ((error?: ItdApiError) => void) | undefined;
       if (onRateLimit) {
         const { limit, remaining } = readRateLimit(response.headers);
-        const target =
-          response.status === 429
-            ? this.#deps.rateLimitPauseTarget?.(
-                request,
-                response.headers.get('X-RateLimit-Scope') ?? undefined,
-              )
-            : undefined;
-        if (target === undefined) {
+        if (response.status !== 429) {
           onRateLimit(limit, remaining, request);
         } else {
+          const target = this.#deps.rateLimitPauseTarget?.(
+            request,
+            response.headers.get('X-RateLimit-Scope') ?? undefined,
+          );
           const headersAt = this.#config.clock.now();
           const headerDelay = readRetryDelay(response.headers, response.status, headersAt);
           if (headerDelay === undefined) {
-            observeAfterBody = (error) =>
-              onRateLimit(limit, remaining, request, {
+            // Обычная очередь учитывает остаток сразу, пока читается тело с возможной паузой.
+            if (target === undefined && (limit !== undefined || remaining !== undefined)) {
+              onRateLimit(limit, remaining, request);
+            }
+            observeAfterBody = (error) => {
+              const rejection = {
                 target,
                 waitUntil:
                   error?.retryAfter === undefined ? undefined : headersAt + error.retryAfter,
-                ...(error && error.retryAfter === undefined ? { useRetryDelay: true } : {}),
-              });
+                useRetryDelay: error !== undefined && error.retryAfter === undefined,
+              };
+              if (target !== undefined) onRateLimit(limit, remaining, request, rejection);
+              else if (error) onRateLimit(undefined, undefined, request, rejection);
+            };
           } else {
             onRateLimit(limit, remaining, request, { target, waitUntil: headersAt + headerDelay });
             observeAfterBody = (error) => {

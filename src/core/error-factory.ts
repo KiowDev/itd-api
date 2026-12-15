@@ -315,7 +315,7 @@ export function createApiError(context: ErrorContext): ItdApiError {
   if (headerDelay !== undefined) retryDelays.push(headerDelay);
   const body = isRecord(context.body) ? context.body : undefined;
   const errorBody = isRecord(body?.error) ? body.error : body;
-  for (const delay of [errorBody?.retryIn, errorBody?.retryAfter]) {
+  for (const delay of [errorBody?.retryIn, errorBody?.retryAfter, errorBody?.retry_after]) {
     const milliseconds = typeof delay === 'number' ? delay * 1000 : 0;
     if (milliseconds > 0 && Number.isFinite(milliseconds)) retryDelays.push(milliseconds);
   }

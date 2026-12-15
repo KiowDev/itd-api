@@ -476,7 +476,12 @@ describe('Transport: cookie и rate-limit', () => {
       expect(updatesBeforeBody).toEqual([
         [2, 0, expect.objectContaining({ operationId: 'posts.get' })],
       ]);
-      expect(onRateLimit).toHaveBeenCalledTimes(1);
+      expect(onRateLimit).toHaveBeenLastCalledWith(
+        undefined,
+        undefined,
+        expect.objectContaining({ operationId: 'posts.get' }),
+        expect.objectContaining({ useRetryDelay: true }),
+      );
     } finally {
       vi.useRealTimers();
     }

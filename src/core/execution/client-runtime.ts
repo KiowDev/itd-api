@@ -241,20 +241,19 @@ export function createClientRuntime<A extends AuthProvider>(
         }
 
         const queue = responseQueue(request);
-        const bucketDelay = target === RateLimitPauseTarget.Bucket ? delay : undefined;
         if (target === RateLimitPauseTarget.Bucket && queue.usesBurst) {
           queue.observe(limit, remaining, false);
-          if (!rejection?.extension || (bucketDelay !== undefined && bucketDelay > 0)) {
+          if (!rejection?.extension || (delay !== undefined && delay > 0)) {
             const cost =
               rejection?.extension || request.skipQueue
                 ? 0
                 : (operationRateLimitOf(request)?.cost ?? 1);
-            queue.adaptAfterRejection(bucketDelay, cost);
+            queue.adaptAfterRejection(delay, cost);
           }
           return;
         }
-        const waited = queue.observe(limit, remaining, bucketDelay === undefined);
-        if (bucketDelay !== undefined && bucketDelay > 0) queue.pause(bucketDelay);
+        const waited = queue.observe(limit, remaining, delay === undefined);
+        if (delay !== undefined && delay > 0) queue.pause(delay);
         if (waited > 0) {
           config.logger?.debug(
             `остаток лимита ${remaining} из ${limit ?? '?'}, ` +
@@ -301,12 +300,13 @@ export function createClientRuntime<A extends AuthProvider>(
         rateLimitDelays: config.rateLimit?.retryDelays,
         onRateLimitRetry: queueFor
           ? (ms, request, error) => {
-              const target =
-                error.status === 429 ? rateLimitPauseTarget?.(request, error.scope) : undefined;
-              if (target === RateLimitPauseTarget.None) return false;
-              if (target === undefined) {
-                queueFor(queueKeyFor(request)).pause(ms);
+              if (error.status === 429) {
+                return (
+                  catalog.rateLimitPauseTarget?.(request.operationId, error.scope) !==
+                  RateLimitPauseTarget.None
+                );
               }
+              queueFor(queueKeyFor(request)).pause(ms);
               return true;
             }
           : undefined,

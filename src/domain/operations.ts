@@ -127,7 +127,7 @@ export const OPERATIONS = freezeOperations({
   'users.blocked': { method: 'GET', retrySafety: RetrySafety.Safe, bucket: 'users' },
   'users.getPrivacy': { method: 'GET', retrySafety: RetrySafety.Safe, bucket: 'users' },
   'users.updatePrivacy': { method: 'PUT', retrySafety: RetrySafety.Idempotent },
-  'users.messageAllowlist': { method: 'GET', retrySafety: RetrySafety.Safe },
+  'users.messageAllowlist': { method: 'GET', retrySafety: RetrySafety.Safe, bucket: 'users' },
   'users.addToMessageAllowlist': { method: 'POST', retrySafety: RetrySafety.Unsafe },
   'users.removeFromMessageAllowlist': { method: 'DELETE', retrySafety: RetrySafety.Unsafe },
   'users.pins': { method: 'GET', retrySafety: RetrySafety.Safe, bucket: 'users' },
