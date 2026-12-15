@@ -5,7 +5,7 @@ import type {
   CommentReplyTo,
   FollowResult,
   MyProfile,
-  PublicProfile,
+  PublicProfileResult,
   UsernameAvailability,
   UserSummary,
 } from 'itd-api';
@@ -82,6 +82,18 @@ export class UserPresenter {
     };
   }
 
+  /** Время блокировки хранится у владельца списка и сохраняется при повторной блокировке. */
+  blockedPage(slice: NumberedSlice<UserRecord>, owner: UserRecord) {
+    return {
+      users: slice.items.map((user) => ({
+        ...this.reference(user),
+        verified: user.profile.verified,
+        blockedAt: owner.blocked.get(user.profile.id),
+      })),
+      pagination: numberedPagination(slice),
+    };
+  }
+
   /** Дата добавления относится к исключению, остальные поля берутся из текущего профиля. */
   allowlistPage(slice: NumberedSlice<UserRecord>, owner: UserRecord) {
     return {
@@ -119,9 +131,33 @@ export class UserPresenter {
     };
   }
 
-  publicProfile(viewer: UserRecord, user: UserRecord): PublicProfile {
+  /** При блокировке видимые поля зависят от того, кто её установил. */
+  publicProfile(viewer: UserRecord, user: UserRecord): PublicProfileResult {
+    if (blocked(viewer, user)) {
+      const { id, verified, pin, banner, isPrivate, wallAccess } = user.profile;
+      const profile = {
+        ...this.reference(user),
+        verified,
+        pin: pin ?? null,
+        canMessage: false,
+        online: false,
+        lastSeen: null,
+      } as const;
+      if (viewer.blocked.has(id)) return { ...profile, isBlockedByMe: true };
+      return {
+        ...profile,
+        ...this.#counters(user),
+        isBlockedByThem: true,
+        banner,
+        isPrivate,
+        wallAccess,
+        isFollowing: false,
+        isFollowedBy: false,
+        pinnedPostId: null,
+      };
+    }
+
     const { subscription, isPhoneVerified, isPrivate, ...profile } = user.profile;
-    const hidden = blocked(viewer, user);
     const online = this.#presence.online(profile.id, viewer);
     return publicProfileFixture({
       ...profile,
@@ -130,7 +166,7 @@ export class UserPresenter {
       pinnedPostId: canReadProfile(user, viewer) ? user.pinnedPostId : null,
       canMessage: canMessage(viewer, user),
       online,
-      ...((online || hidden || !user.showLastSeen) && { lastSeen: null }),
+      ...((online || !user.showLastSeen) && { lastSeen: null }),
       isFollowing: this.#users.isFollowing(viewer, user),
       isFollowedBy: this.#users.isFollowing(user, viewer),
     });

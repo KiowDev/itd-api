@@ -166,7 +166,7 @@ describe('createMockServer: пользователи', () => {
     expect(pages.map((page) => page.hasMore)).toEqual([true, true, false]);
     expect(pages[2]).toMatchObject({ page: 3, total: 5 });
     await expect(alice.users.followers('alice', { limit: 50 })).resolves.toMatchObject({
-      limit: 20,
+      limit: 50,
     });
   });
 

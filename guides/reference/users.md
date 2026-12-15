@@ -97,7 +97,7 @@ iterateFollowing(user: UserRef, params?: UserListParams): Paginator<UserSummary>
 ```
 Подписчики и подписки. См. [`UserSummary`](./models.md#usersummary).
 
-Свои списки листаются обычным образом: `page`, `limit` до 20, `hasMore` и `total`.
+Свои списки доступны постранично. По умолчанию на странице 20 записей, максимум 100.
 
 > ⚠️ **Чужие списки сервер не листает.** Возвращаются первые 20 записей: `page` игнорируется,
 > `limit` больше 20 молча уменьшается, `hasMore` всегда `false`. Полю `total` доверять тоже
@@ -185,7 +185,7 @@ interface UsernameAvailability {
 }
 
 interface UserListParams {
-  limit?: number;                        // > 20 сервер зажимает до 20
+  limit?: number;                        // по умолчанию 20, максимум 100 для своих списков и 20 для чужих
   page?: number;                         // для чужого профиля сервер игнорирует
 }
 ```

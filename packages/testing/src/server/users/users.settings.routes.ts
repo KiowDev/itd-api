@@ -1,5 +1,6 @@
 import { HttpMethod } from '../../http/http.constants.js';
-import { apiResponse, emptyResponse } from '../../http/responses.utils.js';
+import { apiResponse, emptyResponse, jsonResponse } from '../../http/responses.utils.js';
+import { positiveInt } from '../shared/numbers.utils.js';
 import { numberedPage } from '../shared/pagination.utils.js';
 import { idList, numberedQuery, objectBody, stringField } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
@@ -41,8 +42,9 @@ export function registerUserSettings({
     HttpMethod.Get,
     '/api/users/me/blocked',
     requireAuth((request, user) => {
-      const page = numberedPage(users.byIds(user.blocked), numberedQuery(request, 20));
-      return apiResponse(presenters.users.userPage(page, user));
+      const query = numberedQuery(request);
+      const page = numberedPage(users.byIds(user.blocked.keys()), query);
+      return apiResponse(presenters.users.blockedPage(page, user));
     }),
   );
   route(
@@ -50,7 +52,7 @@ export function registerUserSettings({
     '/api/users/:user/block',
     requireAuth(({ params }, user) => {
       users.block(user, users.require(params.user ?? ''));
-      return emptyResponse({ status: 200 });
+      return jsonResponse({ blocked: true });
     }),
   );
   route(
@@ -58,7 +60,7 @@ export function registerUserSettings({
     '/api/users/:user/block',
     requireAuth(({ params }, user) => {
       users.unblock(user, users.require(params.user ?? ''));
-      return emptyResponse({ status: 200 });
+      return jsonResponse({ blocked: false });
     }),
   );
 
@@ -66,7 +68,8 @@ export function registerUserSettings({
     HttpMethod.Get,
     '/api/users/me/message-allowlist',
     requireAuth((request, user) => {
-      const page = numberedPage(users.byIds(user.messageAllowlist.keys()), numberedQuery(request));
+      const query = numberedQuery(request, positiveInt(request.query.get('limit'), 20));
+      const page = numberedPage(users.byIds(user.messageAllowlist.keys()), query);
       return apiResponse(presenters.users.allowlistPage(page, user));
     }),
   );

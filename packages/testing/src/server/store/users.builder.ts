@@ -50,7 +50,7 @@ export function buildUser(
     profile,
     following: new Set(following),
     followRequests: new Set(),
-    blocked: new Set(blocked),
+    blocked: new Map(blocked?.map((userId) => [userId, now()])),
     messageAllowlist: new Map(messageAllowlist?.map((userId) => [userId, now()])),
     messageAccess,
     showLastSeen,

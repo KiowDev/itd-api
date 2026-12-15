@@ -79,6 +79,58 @@ function makePaginator<T>(mode: 'cursor' | 'page' | 'offset', pages: Partial<Pag
   };
 }
 
+describe('одновременные вызовы next()', () => {
+  it('передаёт курсор следующему вызову и останавливается на последней странице', async () => {
+    const { paginator, states } = makePaginator('cursor', [
+      { items: [1], hasMore: true, nextCursor: 'second' },
+      { items: [2], hasMore: false },
+    ]);
+
+    const pages = await Promise.all([paginator.next(), paginator.next(), paginator.next()]);
+    expect(pages.map((page) => page?.items ?? null)).toEqual([[1], [2], null]);
+    expect(states).toEqual([{}, { cursor: 'second' }]);
+  });
+
+  it('проверяет maxPages после завершения предыдущей загрузки', async () => {
+    const load = vi.fn(async () => ({ items: [1], hasMore: true, raw: null }));
+    const paginator = new Paginator({ mode: 'page', maxPages: 1, load });
+
+    const [first, second] = await Promise.all([paginator.next(), paginator.next()]);
+    expect(first?.items).toEqual([1]);
+    expect(second).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('при ошибке оставляет позицию и лимит страниц для следующего вызова', async () => {
+    const error = new Error('Сбой загрузки');
+    const load = vi
+      .fn(async ({ offset }: PageState) => ({ items: [offset], hasMore: true, raw: null }))
+      .mockRejectedValueOnce(error);
+    const paginator = new Paginator({ mode: 'offset', start: { offset: 7 }, maxPages: 1, load });
+
+    const failed = paginator.next();
+    const next = paginator.next();
+    expect(load).toHaveBeenCalledTimes(1);
+    await expect(failed).rejects.toBe(error);
+    expect((await next)?.items).toEqual([7]);
+    expect(await paginator.next()).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('после отмены не начинает ожидающую загрузку', async () => {
+    const controller = new AbortController();
+    const load = vi.fn(async () => ({ items: [1], hasMore: true, raw: null }));
+    const paginator = new Paginator({ mode: 'page', signal: controller.signal, load });
+
+    const first = paginator.next();
+    const second = paginator.next();
+    controller.abort();
+    expect((await first)?.items).toEqual([1]);
+    expect(await second).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('перебор — курсорная схема', () => {
   it('передаёт курсор обратно как есть', async () => {
     const { paginator, states } = makePaginator<number>('cursor', [

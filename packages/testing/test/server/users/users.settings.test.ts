@@ -129,6 +129,70 @@ it('проверяет направление подписки и исключе
   await expect(alice.users.addToMessageAllowlist('bob_new')).rejects.toMatchObject({ status: 404 });
 });
 
+it('при блокировке сокращает профили и скрывает стену и подписчиков только для этой пары', async () => {
+  const { alice, bob, carol } = setup();
+  await carol.users.follow(ALICE);
+  const post = await alice.posts.create({ content: 'Пост' });
+  const before = await bob.users.get(ALICE);
+  expect((await bob.posts.byUser(ALICE)).items[0]?.id).toBe(post.id);
+  expect((await bob.users.followers(ALICE)).items[0]?.id).toBe(CAROL);
+
+  await expect(alice.users.block(BOB)).resolves.toBeUndefined();
+  const byMe = await alice.users.get(BOB);
+  const byThem = await bob.users.get(ALICE);
+  expect(byMe).toMatchObject({ isBlockedByMe: true, canMessage: false });
+  expect(byMe).not.toHaveProperty('followersCount');
+  expect(byMe).not.toHaveProperty('isBlockedByThem');
+  expect(byThem).toMatchObject({
+    isBlockedByThem: true,
+    canMessage: false,
+    isPrivate: false,
+    followersCount: 1,
+    postsCount: 1,
+  });
+  expect(byThem).not.toHaveProperty('isBlockedByMe');
+  for (const profile of [byMe, byThem]) {
+    expect(profile).toMatchObject({ online: false, lastSeen: null });
+    expect(profile).not.toHaveProperty('bio');
+    expect(profile).not.toHaveProperty('createdAt');
+  }
+
+  const missing = { status: 404, code: 'NOT_FOUND' };
+  for (const [client, id] of [
+    [alice, BOB],
+    [bob, ALICE],
+  ] as const) {
+    await expect(client.posts.byUser(id)).rejects.toMatchObject(missing);
+    await expect(client.users.followers(id)).rejects.toMatchObject(missing);
+  }
+  expect(await carol.users.get(ALICE)).toMatchObject({ bio: '', isFollowing: true });
+  expect((await carol.posts.byUser(ALICE)).items[0]?.id).toBe(post.id);
+  expect((await carol.users.followers(ALICE)).items[0]?.id).toBe(CAROL);
+
+  await expect(alice.users.unblock(BOB)).resolves.toBeUndefined();
+  expect(await bob.users.get(ALICE)).toEqual(before);
+  expect((await bob.posts.byUser(ALICE)).items[0]?.id).toBe(post.id);
+  expect((await bob.users.followers(ALICE)).items[0]?.id).toBe(CAROL);
+});
+
+it('сохраняет время первой блокировки до её снятия', async () => {
+  const { alice, clock, server } = setup();
+  const path = '/api/users/bob/block';
+  expect(await alice.request({ path, method: 'POST', raw: true })).toEqual({ blocked: true });
+  await clock.advanceBy(1234);
+  await alice.users.block(BOB);
+  const [entry] = (await alice.users.blocked()).items;
+  expect(entry).toMatchObject({ id: BOB, blockedAt: '2026-08-01T10:00:00.000Z' });
+  expect(entry).not.toHaveProperty('isFollowing');
+  expect(server.snapshot().users.find((user) => user.id === ALICE)?.blocked).toEqual([BOB]);
+  expect(await alice.request({ path, method: 'DELETE', raw: true })).toEqual({ blocked: false });
+  expect((await alice.users.blocked()).items).toEqual([]);
+  await alice.users.block(BOB);
+  expect((await alice.users.iterateBlocked().collect())[0]?.blockedAt).toBe(
+    '2026-08-01T10:00:01.234Z',
+  );
+});
+
 it('блокировка имеет приоритет над исключением и снимает обе подписки', async () => {
   const { alice, bob, carol } = setup();
   await alice.users.follow(BOB);

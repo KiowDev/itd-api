@@ -1,11 +1,4 @@
-import type {
-  MyProfile,
-  Notification,
-  NotificationSettings,
-  Pin,
-  PrivacySettings,
-  UserSummary,
-} from 'itd-api';
+import type { MyProfile, NotificationSettings, Pin, PrivacySettings, UserSummary } from 'itd-api';
 import type { NumberedPagination } from '../shared/pagination.types.js';
 
 /** Пользователь в хранилище mock-server. Производные счётчики профиля здесь не хранятся. @internal */
@@ -14,7 +7,8 @@ export interface UserRecord extends Pick<PrivacySettings, 'messageAccess' | 'sho
   following: Set<string>;
   /** Заявки на подписку, ожидающие одобрения владельца. */
   followRequests: Set<string>;
-  blocked: Set<string>;
+  /** ID заблокированного пользователя и время начала блокировки. */
+  blocked: Map<string, string>;
   /** ID отправителя и дата добавления исключения. */
   messageAllowlist: Map<string, string>;
   notificationSettings: NotificationSettings;
@@ -33,7 +27,7 @@ export interface ProfilePatch {
 }
 
 /** Краткие данные пользователя в составе поста, комментария или уведомления. @internal */
-export type UserReference = Notification['actors'][number];
+export type UserReference = Pick<MyProfile, 'id' | 'username' | 'displayName' | 'avatar'>;
 
 /** Страница подписчиков или подписок в форме ответа API. @internal */
 export interface UserPage {

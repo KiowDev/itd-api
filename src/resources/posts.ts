@@ -68,7 +68,7 @@ function cursorStart(params: { cursor?: string | undefined }): { cursor?: string
 export interface FeedParams {
   /** Вкладка ленты. По умолчанию сервер отдаёт популярное. */
   tab?: FeedTab;
-  /** Сколько постов на страницу. */
+  /** Постов на странице. По умолчанию 20, максимум 50. */
   limit?: number;
   /**
    * Курсор следующей страницы из предыдущего ответа.
@@ -80,6 +80,7 @@ export interface FeedParams {
 
 /** Параметры запроса постов пользователя. */
 export interface UserPostsParams {
+  /** Постов на странице. По умолчанию 20, максимум 50. */
   limit?: number;
   cursor?: string;
   /** Порядок сортировки. */
@@ -90,6 +91,7 @@ export interface UserPostsParams {
 
 /** Параметры запроса комментариев к посту. */
 export interface CommentsParams {
+  /** Комментариев на странице. По умолчанию 10, максимум 500. */
   limit?: number;
   /**
    * Курсор следующей страницы: идентификатор последнего полученного комментария.

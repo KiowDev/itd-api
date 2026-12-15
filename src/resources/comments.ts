@@ -33,6 +33,7 @@ const COMMENTS_REMOVE = voidOperation('comments.remove');
 
 /** Параметры запроса ответов на комментарий. */
 export interface RepliesParams {
+  /** Ответов на странице. По умолчанию 10, максимум 100. */
   limit?: number;
   page?: number;
 }

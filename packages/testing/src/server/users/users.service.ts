@@ -31,10 +31,15 @@ export class UserService {
     );
   }
 
-  /** Активный пользователь по `id` или username. Деактивированный для других не существует. */
-  require(reference: string): UserRecord {
+  /**
+   * Активный пользователь по ID или имени. Для маршрутов, скрывающих ресурс
+   * при блокировке в любую сторону, передаётся запрашивающий пользователь.
+   */
+  require(reference: string, viewer?: UserRecord): UserRecord {
     const user = this.find(reference);
-    if (!user || user.deactivated) throw MockDomainError.notFound('User not found');
+    if (!user || user.deactivated || (viewer && blocked(user, viewer))) {
+      throw MockDomainError.notFound('User not found');
+    }
     return user;
   }
 
@@ -80,7 +85,8 @@ export class UserService {
   /** Блокировка отменяет подписки и заявки в обе стороны. Снятие их не восстанавливает. */
   block(owner: UserRecord, target: UserRecord): void {
     if (owner === target) throw MockDomainError.validation('Нельзя заблокировать себя');
-    owner.blocked.add(target.profile.id);
+    if (owner.blocked.has(target.profile.id)) return;
+    owner.blocked.set(target.profile.id, this.#store.now());
     this.unfollow(owner, target);
     this.unfollow(target, owner);
   }

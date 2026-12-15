@@ -61,6 +61,7 @@ const READ_BATCH_SIZE = 20;
 
 /** Параметры запроса списка уведомлений. */
 export interface NotificationListParams {
+  /** Уведомлений на странице. По умолчанию 20. */
   limit?: number;
   /** Смещение от начала списка. */
   offset?: number;

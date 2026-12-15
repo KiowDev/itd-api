@@ -53,9 +53,10 @@ it('после закрытия профиля учитывает подписк
 it('учитывает блокировку и её снятие в общем кэше', async () => {
   const { alice, bob } = setup('posts.get', 'posts.byUser');
   expect((await bob.posts.get('post')).id).toBe('post');
+  expect((await bob.posts.byUser('alice')).items).toHaveLength(1);
   await alice.users.block('bob');
   await expect(bob.posts.get('post')).rejects.toMatchObject({ status: 404 });
-  expect((await bob.posts.byUser('alice')).items).toEqual([]);
+  await expect(bob.posts.byUser('alice')).rejects.toMatchObject({ status: 404 });
   await alice.users.unblock('bob');
   expect((await bob.posts.byUser('alice')).items).toHaveLength(1);
 });

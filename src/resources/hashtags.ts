@@ -14,6 +14,7 @@ const HASHTAGS_TRENDING = defineBuiltInOperation<Hashtag[]>('hashtags.trending',
 
 /** Параметры запроса постов по хэштегу. */
 export interface HashtagPostsParams {
+  /** Постов на странице. По умолчанию 20, максимум 50. */
   limit?: number;
   cursor?: string;
 }
@@ -33,7 +34,7 @@ export class HashtagsResource extends BaseResource {
     mode: PaginationMode.Cursor,
   });
 
-  /** Загружает трендовые хэштеги. */
+  /** Загружает трендовые хэштеги. По умолчанию 10, максимум 50. */
   trending(params: { limit?: number } = {}, options: RequestOptions = {}): Promise<Hashtag[]> {
     return this.http.execute(HASHTAGS_TRENDING, {
       path: '/api/hashtags/trending',

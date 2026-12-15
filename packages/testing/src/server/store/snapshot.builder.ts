@@ -9,7 +9,7 @@ export function createSnapshot(store: MockStore, users: UserPresenter): MockServ
       ...users.myProfile(user),
       following: [...user.following].sort(),
       followRequests: [...user.followRequests].sort(),
-      blocked: [...user.blocked].sort(),
+      blocked: [...user.blocked.keys()].sort(),
       messageAllowlist: [...user.messageAllowlist.keys()],
       messageAccess: user.messageAccess,
       showLastSeen: user.showLastSeen,

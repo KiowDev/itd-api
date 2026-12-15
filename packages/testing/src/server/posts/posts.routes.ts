@@ -26,8 +26,12 @@ export function registerPostRoutes({
 }: MockRouteContext): void {
   const { posts, users } = services;
 
-  const postPage = (request: MockRequest, viewer: UserRecord, items: readonly PostRecord[]) =>
-    apiResponse(presenters.posts.page(cursorPage(items, cursorQuery(request)), viewer));
+  /** Лента, стена и понравившиеся записи используют одинаковые ограничения страницы. */
+  const postPage = (load: (request: MockRequest, viewer: UserRecord) => PostRecord[]) =>
+    requireAuth((request, viewer) => {
+      const query = cursorQuery(request, 20, 50);
+      return apiResponse(presenters.posts.page(cursorPage(load(request, viewer), query), viewer));
+    });
 
   const feedOf = (request: MockRequest, viewer: UserRecord): PostRecord[] => {
     const tab = request.query.get('tab');
@@ -44,26 +48,18 @@ export function registerPostRoutes({
     }
   };
 
-  route(
-    HttpMethod.Get,
-    '/api/posts',
-    requireAuth((request, viewer) => postPage(request, viewer, feedOf(request, viewer))),
-  );
+  route(HttpMethod.Get, '/api/posts', postPage(feedOf));
 
   route(
     HttpMethod.Get,
     '/api/posts/user/:user',
-    requireAuth((request, viewer) =>
-      postPage(request, viewer, posts.wall(users.require(request.params.user ?? ''), viewer)),
-    ),
+    postPage(({ params }, viewer) => posts.wall(users.require(params.user ?? '', viewer), viewer)),
   );
 
   route(
     HttpMethod.Get,
     '/api/posts/user/:user/liked',
-    requireAuth((request, viewer) =>
-      postPage(request, viewer, posts.likedBy(users.require(request.params.user ?? ''), viewer)),
-    ),
+    postPage(({ params }, viewer) => posts.likedBy(users.require(params.user ?? ''), viewer)),
   );
 
   route(

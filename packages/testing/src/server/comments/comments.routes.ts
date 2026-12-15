@@ -7,6 +7,7 @@ import {
   cursorQuery,
   numberedQuery,
   objectBody,
+  pageLimit,
   stringField,
 } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
@@ -23,11 +24,12 @@ export function registerCommentRoutes({
     HttpMethod.Get,
     '/api/posts/:postId/comments',
     requireAuth((request, viewer) => {
+      const query = cursorQuery(request, 10, 500);
       const all = comments.topLevel(
         posts.requireActive(request.params.postId ?? '', viewer),
         viewer,
       );
-      const page = cursorPage(all, cursorQuery(request));
+      const page = cursorPage(all, query);
       return apiResponse(presenters.comments.page(page, viewer, all.length));
     }),
   );
@@ -52,8 +54,9 @@ export function registerCommentRoutes({
     HttpMethod.Get,
     '/api/comments/:commentId/replies',
     requireAuth((request, viewer) => {
+      const query = numberedQuery(request, pageLimit(request, 10, 100));
       const parent = comments.requireActive(request.params.commentId ?? '', viewer);
-      const page = numberedPage(comments.replies(parent, viewer), numberedQuery(request));
+      const page = numberedPage(comments.replies(parent, viewer), query);
       return apiResponse(presenters.comments.replyPage(page, viewer));
     }),
   );

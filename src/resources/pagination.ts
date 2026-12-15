@@ -244,6 +244,7 @@ export class Paginator<T> implements AsyncIterable<T> {
   readonly #maxPages: number;
 
   #state: PageState;
+  #pending: Promise<Page<T> | null> | undefined;
   #finished = false;
   #pagesLoaded = 0;
 
@@ -268,6 +269,18 @@ export class Paginator<T> implements AsyncIterable<T> {
    * @returns страница либо `null`, если перебор закончен
    */
   async next(): Promise<Page<T> | null> {
+    const load = () => this.#load();
+    const pending = this.#pending?.then(load, load) ?? load();
+    this.#pending = pending;
+    try {
+      return await pending;
+    } finally {
+      // Освобождаем последнюю страницу, не затрагивая уже ожидающие вызовы.
+      if (this.#pending === pending) this.#pending = undefined;
+    }
+  }
+
+  async #load(): Promise<Page<T> | null> {
     if (this.#finished) return null;
     if (this.#options.signal?.aborted) return null;
 

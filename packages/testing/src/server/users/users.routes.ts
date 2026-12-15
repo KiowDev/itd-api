@@ -1,15 +1,15 @@
 import { HttpMethod } from '../../http/http.constants.js';
-import type { MockRequest } from '../../http/request.types.js';
 import { apiResponse, emptyResponse, jsonResponse } from '../../http/responses.utils.js';
 import { MockDomainError } from '../shared/domain.errors.js';
+import { positiveInt } from '../shared/numbers.utils.js';
 import { numberedPage } from '../shared/pagination.utils.js';
 import { numberedQuery, objectBody, stringField } from '../shared/request.utils.js';
 import type { MockRouteContext } from '../shared/route.types.js';
 import { blocked, canReadProfile } from './users.privacy.js';
-import type { ProfilePatch, UserRecord } from './users.types.js';
+import type { ProfilePatch } from './users.types.js';
 
-/** Как и прод, списки подписчиков и подписок отдают не больше 20 записей за раз. */
-const USER_LIST_LIMIT = 20;
+/** Чужие списки всегда ограничены первой страницей. */
+const PUBLIC_LIST_LIMIT = 20;
 const TOP_CLANS_LIMIT = 10;
 
 /** Баннер по `bannerId`: идентификатор файла сохраняется как есть, `null` удаляет баннер. */
@@ -95,34 +95,29 @@ export function registerUserRoutes({
     ),
   );
 
-  const userPage = (request: MockRequest, viewer: UserRecord, list: readonly UserRecord[]) =>
-    apiResponse(
-      presenters.users.userPage(
-        numberedPage(
-          list.filter((user) => !blocked(user, viewer)),
-          numberedQuery(request, USER_LIST_LIMIT),
-        ),
-        viewer,
-      ),
-    );
-
-  route(
-    HttpMethod.Get,
-    '/api/users/:user/followers',
+  const userPage = (list: 'followers' | 'following') =>
     requireAuth((request, viewer) => {
-      const owner = users.require(request.params.user ?? '');
-      return userPage(request, viewer, canReadProfile(owner, viewer) ? users.followers(owner) : []);
-    }),
-  );
+      const owner = users.require(
+        request.params.user ?? '',
+        list === 'followers' ? viewer : undefined,
+      );
+      const own = owner === viewer;
+      const query = own
+        ? numberedQuery(request)
+        : {
+            page: 1,
+            limit: positiveInt(request.query.get('limit'), PUBLIC_LIST_LIMIT, PUBLIC_LIST_LIMIT),
+          };
+      const visible = canReadProfile(owner, viewer)
+        ? users[list](owner).filter((user) => !blocked(user, viewer))
+        : [];
+      const page = numberedPage(visible, query);
+      if (!own) page.hasMore = false;
+      return apiResponse(presenters.users.userPage(page, viewer));
+    });
 
-  route(
-    HttpMethod.Get,
-    '/api/users/:user/following',
-    requireAuth((request, viewer) => {
-      const owner = users.require(request.params.user ?? '');
-      return userPage(request, viewer, canReadProfile(owner, viewer) ? users.following(owner) : []);
-    }),
-  );
+  route(HttpMethod.Get, '/api/users/:user/followers', userPage('followers'));
+  route(HttpMethod.Get, '/api/users/:user/following', userPage('following'));
 
   route(HttpMethod.Get, '/api/users/stats/top-clans', () =>
     jsonResponse({ clans: users.topClans(TOP_CLANS_LIMIT) }),
