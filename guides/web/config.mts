@@ -252,6 +252,13 @@ export default defineConfig({
         content: '6YWvFoUlnFhIur3xbQAJpxIeZGqmYGkQTMmCM0lI35c',
       },
     ],
+    [
+      'meta',
+      {
+        name: 'context7-site-verification',
+        content: 'ask_c1c00007169ab2b1c7d0b592',
+      },
+    ],
     ['meta', { name: 'theme-color', content: '#3b82f6' }],
     [
       'link',
