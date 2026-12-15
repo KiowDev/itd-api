@@ -119,6 +119,67 @@ describe('восстановление после 401', () => {
     expect(mock.callCount).toBe(1);
   });
 
+  it.each([true, false])(
+    'продолжает запрос после повторного входа в тот же аккаунт (preflight: %s)',
+    async (preflight) => {
+      const mock = createMockFetch([
+        ...(preflight ? [] : [unauthorized()]),
+        unauthorized(),
+        json({ accessToken: refreshed }),
+        json({ id: 'a' }),
+      ]);
+      await using client = new ItdClient({
+        ...options,
+        auth: { email: 'a@example.com', password: 'password' },
+        fetch: mock.fetch,
+      });
+      await client.setSession({
+        accessToken: preflight ? makeJwt({ sub: 'a', exp: 1 }) : first,
+        refreshToken: 'refresh-a',
+      });
+
+      await expect(client.users.me()).resolves.toMatchObject({ id: 'a' });
+      expect(mock.calls.at(-1)?.headers.get('authorization')).toBe(`Bearer ${refreshed}`);
+      expect(mock.calls.filter(({ url }) => url.endsWith('/refresh'))).toHaveLength(1);
+    },
+  );
+
+  it('отменяет публикацию, если после отказа refresh вход выполнен в другой аккаунт', async () => {
+    const mock = createMockFetch([unauthorized(), unauthorized(), json({ accessToken: other })]);
+    await using client = new ItdClient({
+      ...options,
+      auth: { email: 'b@example.com', password: 'password' },
+      fetch: mock.fetch,
+    });
+    await client.setSession(options.auth);
+
+    await expect(client.posts.create({ content: 'для первого аккаунта' })).rejects.toBeInstanceOf(
+      ItdAbortError,
+    );
+    expect(mock.callCount).toBe(3);
+    expect(mock.calls[2]?.url).toMatch(/\/sign-in$/);
+  });
+
+  it('не очищает новую сессию при отказе запоздавшего повторного входа', async () => {
+    const response = delayedResponse();
+    const mock = createMockFetch(({ url }) =>
+      url.endsWith('/sign-in') ? response.pending : unauthorized(),
+    );
+    await using client = new ItdClient({
+      ...options,
+      auth: { email: 'a@example.com', password: 'password' },
+      fetch: mock.fetch,
+    });
+    await client.setSession(options.auth);
+
+    const request = client.users.me();
+    await vi.waitFor(() => expect(mock.callCount).toBe(3));
+    await client.setSession({ accessToken: other });
+    response.release(unauthorized());
+    await expect(request).rejects.toBeInstanceOf(ItdAbortError);
+    expect((await client.getSession())?.accessToken).toBe(other);
+  });
+
   it('не повторяет публикацию после смены аккаунта во время refresh', async () => {
     const response = delayedResponse();
     const mock = createMockFetch((request) =>

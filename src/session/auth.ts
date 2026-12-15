@@ -1124,7 +1124,13 @@ export class AuthManager implements AuthProvider {
     } catch (error) {
       if (this.#authEpoch !== expectation.epoch) return this.#currentAccessToken();
       if (error instanceof ItdAuthError) {
-        // Сессия недействительна — чистим её, иначе будем биться в стену на каждом запросе.
+        // Вход сравнивает владельцев по sub старого и нового JWT. Если очистить сессию
+        // раньше, даже вход в тот же аккаунт отменит ожидающие запросы.
+        const relogged = await this.#reloginOrNull();
+        if (relogged !== null || this.#authEpoch !== expectation.epoch) {
+          return this.#currentAccessToken();
+        }
+
         this.#config.logger?.warn(
           `обновить сессию не удалось (${error.message}); сохранённая сессия удалена`,
         );
@@ -1136,11 +1142,7 @@ export class AuthManager implements AuthProvider {
         await this.#enqueuePersistence(() => this.#config.storage.clear());
         if (this.#authEpoch !== clearedRevision) return this.#currentAccessToken();
 
-        const relogged = await this.#reloginOrNull();
-        if (relogged !== null) return relogged;
-
-        // Войти заново нечем — отдаём ошибку сервера как есть. Именно она объясняет,
-        // что произошло: REFRESH_TOKEN_MISSING, SESSION_NOT_FOUND, SESSION_REVOKED.
+        // Сохраняем исходную причину отказа refresh, например SESSION_REVOKED.
         throw error;
       }
       throw error;
