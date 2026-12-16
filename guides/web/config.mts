@@ -99,6 +99,7 @@ const referenceSidebar = [
     text: 'Ивенты',
     collapsed: true,
     items: [
+      { text: 'Итоги первого года', link: '/reference/itd-events/year-recap' },
       { text: 'YATZ 2026', link: '/reference/itd-events/yatz' },
       { text: 'Хеллоуин', link: '/reference/itd-events/halloween' },
       { text: 'Алиса AI', link: '/reference/itd-events/alice-ai' },

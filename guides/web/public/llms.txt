@@ -88,6 +88,7 @@ The documentation is in Russian. The guides and API reference cover usage and ex
 
 Examples of `ClientFeature` modules for special events on итд.com.
 
+- [Итоги первого года](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/year-recap.md): personal year recap, gift code, goal and letter.
 - [YATZ 2026](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/yatz.md): voting sessions and ballots.
 - [Хеллоуин](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/halloween.md): ghosts, transformed posts, candy, and pumpkins.
 - [Алиса AI](https://raw.githubusercontent.com/KiowDev/itd-api/main/guides/reference/itd-events/alice-ai.md): event tasks, leaderboard, profiles, and shop.
